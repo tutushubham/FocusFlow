@@ -1,0 +1,10 @@
+<resources>
+    <string name="settings_title">Settings</string>
+    <string name="settings_back">Back</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">Same as phone</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_haptics">Vibrate on swipe</string>
+    <string name="settings_save_failed">That setting could not be saved.</string>
+</resources>

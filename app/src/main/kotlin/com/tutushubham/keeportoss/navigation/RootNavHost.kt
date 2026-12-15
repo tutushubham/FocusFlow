@@ -1,0 +1,46 @@
+package com.tutushubham.keeportoss.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.dropUnlessResumed
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.tutushubham.keeportoss.feature.albums.AlbumsScreen
+import com.tutushubham.keeportoss.feature.onboarding.OnboardingRoute
+import com.tutushubham.keeportoss.feature.settings.SettingsRoute
+
+private object Routes {
+    const val ONBOARDING = "onboarding"
+    const val ALBUMS = "albums"
+    const val SETTINGS = "settings"
+}
+
+@Composable
+fun RootNavHost(onboardingDone: Boolean) {
+    val navController = rememberNavController()
+    // Fixed at first composition: finishing onboarding navigates, it does not rebuild the graph.
+    val start = remember { if (onboardingDone) Routes.ALBUMS else Routes.ONBOARDING }
+    NavHost(navController = navController, startDestination = start) {
+        composable(Routes.ONBOARDING) {
+            OnboardingRoute(
+                onFinished = {
+                    navController.navigate(Routes.ALBUMS) {
+                        popUpTo(Routes.ONBOARDING) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+        composable(Routes.ALBUMS) {
+            AlbumsScreen(
+                onOpenSettings = dropUnlessResumed { navController.navigate(Routes.SETTINGS) },
+            )
+        }
+        composable(Routes.SETTINGS) {
+            SettingsRoute(
+                onBack = dropUnlessResumed { navController.popBackStack() },
+            )
+        }
+    }
+}
