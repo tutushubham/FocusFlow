@@ -22,7 +22,11 @@ class OnboardingViewModel
         /** Emits once the user has finished or skipped. */
         val finished: Flow<Unit> = finishedChannel.receiveAsFlow()
 
+        private var finishing = false
+
         fun finish() {
+            if (finishing) return
+            finishing = true
             viewModelScope.launch {
                 try {
                     repository.setOnboardingDone(true)

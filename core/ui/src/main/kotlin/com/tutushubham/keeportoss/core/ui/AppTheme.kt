@@ -53,17 +53,21 @@ private val AppShapes =
         large = RoundedCornerShape(12.dp),
     )
 
+/** Whether this choice is dark right now; "same as phone" follows the phone. */
+@Composable
+fun ThemeMode.isDark(): Boolean =
+    when (this) {
+        ThemeMode.System -> isSystemInDarkTheme()
+        ThemeMode.Light -> false
+        ThemeMode.Dark -> true
+    }
+
 @Composable
 fun AppTheme(
     themeMode: ThemeMode = ThemeMode.System,
     content: @Composable () -> Unit,
 ) {
-    val dark =
-        when (themeMode) {
-            ThemeMode.System -> isSystemInDarkTheme()
-            ThemeMode.Light -> false
-            ThemeMode.Dark -> true
-        }
+    val dark = themeMode.isDark()
     DsTheme(
         colorScheme = if (dark) DarkColors else LightColors,
         darkTheme = dark,
