@@ -49,7 +49,7 @@ Back: Deck, Review and Settings go back one step; Result goes to Albums; Albums 
 - Limited: banner "Showing only the photos you selected. Allow all photos to see every album." with "Change". Counts reflect the selection.
 - Error: `StateCard` "Couldn't read your photos." with "Retry".
 - Large (5,000+ items): counts and sizes stream in ("Counting..."); the list never blocks on them.
-**Interaction:** tap opens the deck at the saved position; pull to refresh re-reads the gallery.
+**Interaction:** tap opens the deck at the saved position; the list updates itself when the gallery changes. Progress and the tap arrive with the deck.
 **Accessibility:** a card reads "Camera, 1,204 items, 3.4 gigabytes, 312 reviewed"; progress has a progress role; the card is one target of 48dp or more.
 **Events:** `albums_viewed(count)`, `album_opened(items, resumed)`.
 **Acceptance:** progress matches stored progress; the limited banner shows exactly when access is partial.

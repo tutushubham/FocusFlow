@@ -9,7 +9,7 @@
 | `feature:albums` | Albums screen |
 | `feature:settings` | Theme and haptics |
 
-From `android-libs` (built from source): `designsystem`, `prefs`, `disclosure` (before the photo permission). Planned: `safety` as the only removal path, and a new `media` library for albums, items, trash and delete.
+From `android-libs` (built from source): `designsystem`, `prefs`, `disclosure` (before the photo permission), `media` (albums). Planned: `safety` with `media` as the only removal path.
 
 ## Decisions
 - FocusFlow's `core:model`, `core:domain` and `core:data` are gone: they held only study-session data, and `prefs` covers the settings. A layer returns when a feature needs it.

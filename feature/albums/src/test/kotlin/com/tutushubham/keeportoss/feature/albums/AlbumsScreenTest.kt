@@ -10,6 +10,7 @@ import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -20,6 +21,11 @@ import androidx.core.app.ActivityOptionsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import com.tutushubham.keeportoss.core.ui.AppTheme
+import io.github.tutushubham.media.MediaSource
+import io.github.tutushubham.testing.FakeMediaSource
+import io.github.tutushubham.testing.testMediaItem
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,6 +36,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.io.IOException
 
 /** Records system requests and answers them when the test says so. */
 private class FakeRegistry : ActivityResultRegistry() {
@@ -59,6 +66,21 @@ class AlbumsScreenTest {
 
     private val app: Application = ApplicationProvider.getApplicationContext()
     private val registry = FakeRegistry()
+    private val media = FakeMediaSource()
+    private var failures = 0
+
+    /** The fake gallery, failing its first [failures] reads. */
+    private val source =
+        object : MediaSource by media {
+            override fun albums() =
+                flow {
+                    if (failures > 0) {
+                        failures--
+                        throw IOException("MediaStore did not answer")
+                    }
+                    emitAll(media.albums())
+                }
+        }
 
     private fun show() {
         val owner =
@@ -67,7 +89,7 @@ class AlbumsScreenTest {
             }
         rule.setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) {
-                AppTheme { AlbumsScreen(onOpenSettings = {}) }
+                AppTheme { AlbumsScreen(onOpenSettings = {}, viewModel = remember { AlbumsViewModel(source) }) }
             }
         }
     }
@@ -138,7 +160,7 @@ class AlbumsScreenTest {
         var allowed = 0
         rule.setContent {
             AppTheme {
-                AlbumsContent(PhotoAccess.None, true, { allowed++ }, { opened++ }, {}, {})
+                AlbumsContent(PhotoAccess.None, true, AlbumsState.Loading, {}, { allowed++ }, { opened++ }, {}, {})
             }
         }
 
@@ -194,5 +216,58 @@ class AlbumsScreenTest {
 
         rule.onNodeWithText(text(R.string.access_open_settings)).assertIsDisplayed()
         rule.onNodeWithText(text(R.string.access_title)).assertDoesNotExist()
+    }
+
+    private fun showWithAccess() {
+        shadowOf(app).grantPermissions(READ_MEDIA_IMAGES, READ_MEDIA_VIDEO)
+        show()
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun anAlbumShowsItsNameCountAndSize() {
+        media.library.value = mapOf("Camera" to (1L..1_204L).map { testMediaItem(it, bytes = 1_000_000) })
+
+        showWithAccess()
+
+        rule.onNodeWithText("Camera").assertIsDisplayed()
+        rule.onNodeWithText("1,204 items · 1.2 GB").assertIsDisplayed()
+    }
+
+    @Test
+    fun theListFollowsTheGallery() {
+        showWithAccess()
+        rule.onNodeWithText(text(R.string.albums_empty_title)).assertIsDisplayed()
+
+        media.library.value = mapOf("Screenshots" to listOf(testMediaItem(1)))
+        rule.waitForIdle()
+
+        rule.onNodeWithText("Screenshots").assertIsDisplayed()
+    }
+
+    @Test
+    fun aFailedReadOffersRetryAndRecovers() {
+        media.library.value = mapOf("Camera" to listOf(testMediaItem(1)))
+        failures = 1
+        showWithAccess()
+        rule.onNodeWithText(text(R.string.albums_error_title)).assertIsDisplayed()
+
+        click(R.string.albums_retry)
+
+        rule.onNodeWithText("Camera").assertIsDisplayed()
+    }
+
+    @Test
+    fun aRefusalIsForgottenWhenTheSystemWillPromptAgain() {
+        AccessHistory(app).apply {
+            explained = true
+            permanentlyDenied = true
+        }
+        setRationale(true)
+
+        show()
+
+        rule.onNodeWithText(text(R.string.access_allow)).assertIsDisplayed()
+        assertFalse(AccessHistory(app).permanentlyDenied)
     }
 }

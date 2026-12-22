@@ -20,6 +20,7 @@ ktlint = "1.8.0"
 factory-designsystem = { group = "io.github.tutushubham", name = "designsystem", version = "0.1.0-SNAPSHOT" }
 factory-prefs = { group = "io.github.tutushubham", name = "prefs", version = "0.1.0-SNAPSHOT" }
 factory-disclosure = { group = "io.github.tutushubham", name = "disclosure", version = "0.1.0-SNAPSHOT" }
+factory-media = { group = "io.github.tutushubham", name = "media", version = "0.1.0-SNAPSHOT" }
 factory-testing = { group = "io.github.tutushubham", name = "testing", version = "0.1.0-SNAPSHOT" }
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
