@@ -7,6 +7,7 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.tutushubham.keeportoss.feature.albums.AlbumsScreen
 import com.tutushubham.keeportoss.feature.deck.DeckScreen
 import com.tutushubham.keeportoss.feature.onboarding.OnboardingRoute
@@ -16,7 +17,7 @@ private object Routes {
     const val ONBOARDING = "onboarding"
     const val ALBUMS = "albums"
     const val SETTINGS = "settings"
-    const val DECK = "deck/{albumId}?title={title}"
+    const val DECK = "deck?albumId={albumId}&title={title}"
 }
 
 @Composable
@@ -43,12 +44,16 @@ fun RootNavHost(onboardingDone: Boolean) {
                     if (navController.currentDestination?.route ==
                         Routes.ALBUMS
                     ) {
-                        navController.navigate("deck/${Uri.encode(id)}?title=${Uri.encode(title)}")
+                        navController.navigate("deck?albumId=${Uri.encode(id)}&title=${Uri.encode(title)}")
                     }
                 },
             )
         }
-        composable(Routes.DECK) {
+        composable(
+            Routes.DECK,
+            // Both may be empty: items in no folder have the album id "".
+            arguments = listOf("albumId", "title").map { navArgument(it) { defaultValue = "" } },
+        ) {
             DeckScreen(onBack = dropUnlessResumed { navController.popBackStack() })
         }
         composable(Routes.SETTINGS) {

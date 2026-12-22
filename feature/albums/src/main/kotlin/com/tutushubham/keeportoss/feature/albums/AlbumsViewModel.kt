@@ -14,9 +14,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -63,11 +65,24 @@ class AlbumsViewModel
         /** Retry after a failure, or a new photo selection that left the access the same. */
         fun reload() = read.update { it.copy(attempt = it.attempt + 1) }
 
+        /** Only decisions on items still there count: "All reviewed" must never cover one that was not seen. */
+        private suspend fun reviewed(
+            albums: List<Album>,
+            decided: Map<String, Set<Long>>,
+        ): Map<String, Int> =
+            albums
+                .filter { !decided[it.id].isNullOrEmpty() }
+                .associate { album ->
+                    val ids = decided.getValue(album.id)
+                    album.id to media.items(album.id).first().count { it.id in ids }
+                }
+
         private fun albums(): Flow<AlbumsState> =
             media
                 .albums()
-                .combine(flow { emitAll(progress.reviewedCounts(media.version())) }) { albums, reviewed ->
-                    AlbumsState.Loaded(albums, reviewed) as AlbumsState
+                .combine(flow { emitAll(progress.decided(media.version())) }, ::Pair)
+                .mapLatest { (albums, decided) ->
+                    AlbumsState.Loaded(albums, reviewed(albums, decided)) as AlbumsState
                 }
                 // Only after a failure: a re-read over a list keeps the list on screen.
                 .onStart {

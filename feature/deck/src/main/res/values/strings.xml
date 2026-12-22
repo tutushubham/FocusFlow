@@ -12,7 +12,6 @@
     <string name="deck_toss_label">Toss this photo</string>
     <string name="deck_keep_label">Keep this photo</string>
     <string name="deck_undo_label">Undo last decision</string>
-    <string name="deck_marked_tag">Marked to toss</string>
     <string name="deck_photo">Photo</string>
     <string name="deck_video">Video</string>
     <string name="deck_play">Play video</string>

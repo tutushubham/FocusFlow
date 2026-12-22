@@ -281,6 +281,7 @@ class AlbumsScreenTest {
 
         click(R.string.albums_retry)
 
+        awaitLoaded()
         rule.onNodeWithText("Camera").assertIsDisplayed()
     }
 
@@ -321,5 +322,15 @@ class AlbumsScreenTest {
         rule.onNodeWithText("Camera").performClick()
 
         assertEquals(listOf("Camera"), opened)
+    }
+
+    @Test
+    fun decisionsOnDeletedItemsDoNotCountAsProgress() {
+        media.library.value = mapOf("Camera" to listOf(testMediaItem(3), testMediaItem(4)))
+        runBlocking { progress.save("Camera", "1", mapOf(1L to Decision.Keep, 2L to Decision.Toss)) }
+
+        showWithAccess()
+
+        rule.onNodeWithText("Not started").assertIsDisplayed()
     }
 }

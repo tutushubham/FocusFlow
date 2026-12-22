@@ -135,7 +135,6 @@ private fun OpenDeck(
             SwipeDeck(
                 current = current,
                 next = deck.next?.let(state.items::get),
-                marked = deck.decisions[current.id] == Decision.Toss,
                 canUndo = deck.canUndo,
                 onDecide = { onDecide(current.id, it) },
                 onUndo = onUndo,
@@ -150,7 +149,7 @@ private fun OpenDeck(
     }
 }
 
-/** "Tossed. 41 left", read out after each decision. */
+/** "Tossed. 41 left", read out after each decision. Always composed, so TalkBack sees it change. */
 @Composable
 private fun Announcement(state: DeckState.Open) {
     val left = state.deck.items.size - state.deck.reviewed
@@ -159,14 +158,9 @@ private fun Announcement(state: DeckState.Open) {
             Action.Kept -> stringResource(R.string.deck_said_kept, left)
             Action.Tossed -> stringResource(R.string.deck_said_tossed, left)
             Action.Undone -> stringResource(R.string.deck_said_undone, left)
-            null -> null
-        } ?: return
-    Box(
-        Modifier.semantics {
-            liveRegion = LiveRegionMode.Polite
-            contentDescription = text
-        },
-    ) { Text("") }
+            null -> " "
+        }
+    Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable

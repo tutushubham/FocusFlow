@@ -52,4 +52,12 @@ class DeckTest {
         assertFalse(gone.canUndo)
         assertEquals(gone, gone.undo())
     }
+
+    @Test
+    fun aNewerItemDoesNotReplaceTheOneOnScreen() {
+        val changed = deck.withItems(listOf(9L, 1L, 2L, 3L))
+
+        assertEquals(1L, changed.current)
+        assertEquals(9L, changed.decide(Decision.Keep).current)
+    }
 }

@@ -38,14 +38,14 @@ class ProgressStore(
         store.edit { it.remove(key(albumId)) }
     }
 
-    /** Decided items per album id, for the albums list. */
-    fun reviewedCounts(version: String): Flow<Map<String, Int>> =
+    /** Decided item ids per album id, for the albums list. Some may be of items that have since gone. */
+    fun decided(version: String): Flow<Map<String, Set<Long>>> =
         store.data.map { preferences ->
             preferences
                 .asMap()
                 .entries
                 .filter { it.key.name.startsWith(PREFIX) }
-                .associate { it.key.name.removePrefix(PREFIX) to decode(it.value as? String, version).size }
+                .associate { it.key.name.removePrefix(PREFIX) to decode(it.value as? String, version).keys }
         }
 
     private fun key(albumId: String) = stringPreferencesKey(PREFIX + albumId)

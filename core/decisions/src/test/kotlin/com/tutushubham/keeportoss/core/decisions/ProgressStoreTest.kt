@@ -41,7 +41,7 @@ class ProgressStoreTest {
                 ProgressStore(PreferenceDataStoreFactory.create(scope = CoroutineScope(second + UnconfinedTestDispatcher())) { file })
 
             assertEquals(decisions, store.load("camera", "v1"))
-            assertEquals(mapOf("camera" to 2), store.reviewedCounts("v1").first())
+            assertEquals(mapOf("camera" to setOf(1L, 2L)), store.decided("v1").first())
             assertEquals(emptyMap<Long, Decision>(), store.load("camera", "v2"))
             store.clear("camera")
             assertEquals(emptyMap<Long, Decision>(), store.load("camera", "v1"))

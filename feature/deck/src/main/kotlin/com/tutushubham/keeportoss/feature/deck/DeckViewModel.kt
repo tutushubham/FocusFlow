@@ -7,6 +7,7 @@ import com.tutushubham.keeportoss.core.decisions.Decision
 import com.tutushubham.keeportoss.core.decisions.Deck
 import com.tutushubham.keeportoss.core.decisions.ProgressStore
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.tutushubham.media.MediaAccess
 import io.github.tutushubham.media.MediaItem
 import io.github.tutushubham.media.MediaSource
 import kotlinx.coroutines.Job
@@ -48,7 +49,7 @@ class DeckViewModel
         private val media: MediaSource,
         private val progress: ProgressStore,
     ) : ViewModel() {
-        private val albumId: String = checkNotNull(saved["albumId"])
+        private val albumId: String = saved["albumId"] ?: ""
         val title: String = saved["title"] ?: ""
 
         private val mutable = MutableStateFlow<DeckState>(DeckState.Loading)
@@ -68,12 +69,17 @@ class DeckViewModel
             reading =
                 viewModelScope.launch {
                     runCatchingRead {
+                        // Without access the gallery reads as empty, which would look like a finished album.
+                        check(media.access() != MediaAccess.None)
                         version = media.version()
                         val stored = progress.load(albumId, version)
                         media
                             .items(albumId)
                             .catch { mutable.value = DeckState.Failed }
-                            .collect { items -> lock.withLock { show(items, stored) } }
+                            .collect { items ->
+                                // MediaStore was rebuilt: the ids in hand may name other files now.
+                                if (media.version() != version) load() else lock.withLock { show(items, stored) }
+                            }
                     }
                 }
         }
@@ -90,7 +96,7 @@ class DeckViewModel
                     DeckState.Open(Deck(ids, stored), byId, resumed = ids.any { it in stored })
                 } else {
                     val gone = open.deck.items.count { it !in byId && it !in open.deck.decisions }
-                    open.copy(deck = open.deck.copy(items = ids), items = byId, gone = gone)
+                    open.copy(deck = open.deck.withItems(ids), items = byId, gone = gone)
                 }
         }
 
@@ -118,6 +124,8 @@ class DeckViewModel
                         progress.save(albumId, version, deck.decisions)
                         mutable.value = open.copy(deck = deck, gone = 0, last = action)
                     }
+                    // Stop following the album: rebuilding from what was read at opening would overwrite later saves.
+                    if (mutable.value == DeckState.Failed) reading?.cancel()
                 }
             }
         }
