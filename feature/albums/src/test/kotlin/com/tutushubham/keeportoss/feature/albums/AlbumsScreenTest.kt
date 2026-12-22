@@ -4,22 +4,26 @@ import android.Manifest.permission.READ_MEDIA_IMAGES
 import android.Manifest.permission.READ_MEDIA_VIDEO
 import android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
 import android.app.Application
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.core.app.ActivityOptionsCompat
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import com.tutushubham.keeportoss.core.ui.AppTheme
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,7 +55,7 @@ private class FakeRegistry : ActivityResultRegistry() {
 @Config(sdk = [35])
 class AlbumsScreenTest {
     @get:Rule
-    val rule = createComposeRule()
+    val rule = createAndroidComposeRule<ComponentActivity>()
 
     private val app: Application = ApplicationProvider.getApplicationContext()
     private val registry = FakeRegistry()
@@ -113,6 +117,8 @@ class AlbumsScreenTest {
         rule.onNodeWithText(text(R.string.access_limited)).assertIsDisplayed()
         click(R.string.access_change)
         assertEquals(2, registry.inputs.size)
+        @Suppress("UNCHECKED_CAST")
+        assertArrayEquals(photoPermissions(35).toTypedArray(), registry.inputs.last() as Array<String>)
     }
 
     @Test
@@ -140,5 +146,53 @@ class AlbumsScreenTest {
 
         assertEquals(1, opened)
         assertEquals(0, allowed)
+    }
+
+    private val refused get() = photoPermissions(35).associateWith { false }
+
+    private fun setRationale(value: Boolean) =
+        photoPermissions(35).forEach { shadowOf(app.packageManager).setShouldShowRequestPermissionRationale(it, value) }
+
+    private fun answerRefused() {
+        rule.runOnUiThread { registry.answer(refused) }
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun twoRefusalsOfferAppInfoAndAccessIsReadOnReturn() {
+        show()
+        click(R.string.access_allow)
+        setRationale(true)
+        answerRefused()
+        click(R.string.access_allow)
+        click(R.string.access_allow)
+        setRationale(false)
+        answerRefused()
+
+        rule.onNodeWithText(text(R.string.access_off)).assertIsDisplayed()
+        assertTrue(AccessHistory(app).permanentlyDenied)
+        click(R.string.access_open_settings)
+        assertEquals("android.settings.APPLICATION_DETAILS_SETTINGS", shadowOf(app).nextStartedActivity.action)
+
+        rule.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        shadowOf(app).grantPermissions(READ_MEDIA_IMAGES, READ_MEDIA_VIDEO)
+        rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        rule.waitForIdle()
+
+        rule.onNodeWithText(text(R.string.albums_empty_title)).assertIsDisplayed()
+        assertFalse(AccessHistory(app).permanentlyDenied)
+    }
+
+    @Test
+    fun aNewLaunchAfterAPermanentRefusalOffersAppInfoAtOnce() {
+        AccessHistory(app).apply {
+            explained = true
+            permanentlyDenied = true
+        }
+
+        show()
+
+        rule.onNodeWithText(text(R.string.access_open_settings)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.access_title)).assertDoesNotExist()
     }
 }

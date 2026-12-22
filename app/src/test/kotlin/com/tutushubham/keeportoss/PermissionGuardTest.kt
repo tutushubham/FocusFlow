@@ -32,9 +32,11 @@ private fun unexpectedPermissions(manifest: String): List<String> {
 
 class PermissionGuardTest {
     @Test
-    fun theReleaseManifestNamesOnlyTheAllowedPermissions() {
-        val path = checkNotNull(System.getProperty("mergedManifest")) { "The build passes the merged release manifest" }
-        assertEquals(emptyList<String>(), unexpectedPermissions(File(path).readText()))
+    fun theMergedManifestsNameOnlyTheAllowedPermissions() {
+        for (variant in listOf("debug", "release")) {
+            val path = checkNotNull(System.getProperty("mergedManifest.$variant")) { "The build passes the $variant manifest" }
+            assertEquals(variant, emptyList<String>(), unexpectedPermissions(File(path).readText()))
+        }
     }
 
     @Test

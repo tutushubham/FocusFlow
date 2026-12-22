@@ -1,7 +1,9 @@
 package com.tutushubham.keeportoss.feature.albums
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -25,7 +27,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,8 +51,8 @@ import io.github.tutushubham.disclosure.rememberDisclosureRequester
 fun AlbumsScreen(onOpenSettings: () -> Unit) {
     val context = LocalContext.current
     var access by remember { mutableStateOf(context.photoAccess()) }
-    var permanentlyDenied by rememberSaveable { mutableStateOf(false) }
-    var offered by rememberSaveable { mutableStateOf(false) }
+    val history = remember { AccessHistory(context) }
+    var permanentlyDenied by remember { mutableStateOf(history.permanentlyDenied) }
     val permissions = remember { photoPermissions(Build.VERSION.SDK_INT) }
 
     val requester =
@@ -70,6 +71,7 @@ fun AlbumsScreen(onOpenSettings: () -> Unit) {
             // "Selected photos" leaves two permissions refused, so what was granted decides, not the result.
             access = context.photoAccess()
             permanentlyDenied = access == PhotoAccess.None && result == DisclosureResult.PermanentlyDenied
+            history.permanentlyDenied = permanentlyDenied
         }
     // The user already accepted the explanation when access is limited: this reopens the system picker.
     val changeSelection =
@@ -77,12 +79,16 @@ fun AlbumsScreen(onOpenSettings: () -> Unit) {
 
     LifecycleResumeEffect(Unit) {
         access = context.photoAccess()
-        if (access != PhotoAccess.None) permanentlyDenied = false
+        // Granted, or the system will prompt again (the user reset it in settings): forget the permanent refusal.
+        if (access != PhotoAccess.None || context.canPrompt(permissions)) {
+            permanentlyDenied = false
+            history.permanentlyDenied = false
+        }
         onPauseOrDispose { }
     }
     LaunchedEffect(Unit) {
-        if (!offered && access == PhotoAccess.None) {
-            offered = true
+        if (!history.explained && access == PhotoAccess.None) {
+            history.explained = true
             requester.launch()
         }
     }
@@ -145,6 +151,11 @@ internal fun AlbumsContent(
             }
         }
     }
+}
+
+private fun Context.canPrompt(permissions: List<String>): Boolean {
+    val activity = generateSequence(this) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()
+    return activity != null && permissions.any(activity::shouldShowRequestPermissionRationale)
 }
 
 private fun Context.openAppInfo() {

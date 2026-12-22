@@ -30,20 +30,28 @@ android {
     buildFeatures { compose = true }
 }
 
-// The permission guard test reads the release manifest as merged, so a library cannot add a permission unseen.
+// The permission guard test reads each variant's manifest as merged, so a library cannot add a permission unseen.
 abstract class MergedManifest : CommandLineArgumentProvider {
+    @get:Input
+    abstract val variant: Property<String>
+
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val file: RegularFileProperty
 
-    override fun asArguments() = listOf("-DmergedManifest=${file.get().asFile.absolutePath}")
+    override fun asArguments() = listOf("-DmergedManifest.${variant.get()}=${file.get().asFile.absolutePath}")
 }
 
 androidComponents {
-    onVariants(selector().withBuildType("release")) { variant ->
-        val manifest = variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.MERGED_MANIFEST)
+    onVariants { built ->
+        val manifest = built.artifacts.get(com.android.build.api.artifact.SingleArtifact.MERGED_MANIFEST)
         tasks.withType<Test>().configureEach {
-            jvmArgumentProviders.add(objects.newInstance<MergedManifest>().apply { file.set(manifest) })
+            jvmArgumentProviders.add(
+                objects.newInstance<MergedManifest>().apply {
+                    variant.set(built.name)
+                    file.set(manifest)
+                },
+            )
         }
     }
 }
