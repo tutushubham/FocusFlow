@@ -3,6 +3,9 @@
     <string name="albums_settings">Settings</string>
     <string name="albums_empty_title">No photos found</string>
     <string name="albums_empty_reason">Photos you take will show up here.</string>
+    <string name="album_not_started">Not started</string>
+    <string name="album_all_reviewed">All reviewed</string>
+    <string name="album_progress">%1$,d of %2$,d reviewed</string>
     <string name="albums_loading">Loading albums</string>
     <string name="albums_error_title">Couldn\'t read your photos</string>
     <string name="albums_error_reason">Your photos are unchanged.</string>

@@ -56,11 +56,11 @@ Back: Deck, Review and Settings go back one step; Result goes to Albums; Albums 
 
 ## Screen: Deck (G3, G4)
 **Purpose:** decide one photo or video at a time.
-**Layout:** top bar: back, album name, "42 of 1,204". Centre: the current item filling the space, the next peeking beneath. Bottom row: Toss (bin, "Toss"), Undo (icon and "Undo", always visible), Keep (check, "Keep"); below, text button "Review (7 to toss)", disabled at zero. Expanded width: deck left, side panel with counts and Review right (`TwoPane`). Landscape compact: buttons at the sides.
+**Layout:** top bar: back, album name, "42 of 1,204". Centre: the current item filling the space, the next peeking beneath. Bottom row: Toss (bin, "Toss"), Undo (icon and "Undo", always visible), Keep (check, "Keep"); below, the count "7 marked to toss", which becomes the "Review" button with the review screen. Wide and short: buttons at the sides. A side panel on expanded widths arrives with the review screen.
 **Gesture:** swipe left toss, right keep; a tinted edge plus the word "Toss" or "Keep" appears while dragging; release past 40 percent of the width commits, otherwise springs back. Buttons do the same with the same animation, so swipe is never the only way. Vertical drags do nothing.
 **Wording:** counter "42 of 1,204"; a tossed item shows "Marked to toss"; nothing here says "deleted".
 **States:**
-- Loading item: blurred placeholder, never a blank card.
+- Loading item: a spinner on the card, never a blank card.
 - Video: poster frame with a play badge; tap plays inline with controls; swiping pauses it; no autoplay.
 - Item gone (removed by another app): skipped with the notice "1 photo is gone and was skipped".
 - Undo: reverses the last decision of this session and returns that item; disabled at the start.
@@ -69,7 +69,6 @@ Back: Deck, Review and Settings go back one step; Result goes to Albums; Albums 
 - Process death: position and marks restored from storage.
 - Unreadable item: card "Can't open this photo"; Keep and Toss still work.
 **Accessibility:** labels "Toss this photo", "Keep this photo", "Undo last decision"; TalkBack users act through the buttons and custom actions on the card; each decision announces "Tossed. 41 left". Focus order: item, Toss, Undo, Keep, Review. Reduced motion: the card fades out instead of flying off. Edge tint and words reach 4.5:1 contrast.
-**Events:** `deck_decision(kind, source: swipe|button)`, `deck_undo`, `deck_review_opened(marked)`.
 **Acceptance:** Review's set equals what the user tossed minus undos; every decision persists before the next card shows.
 
 ## Screen: Review (G5)

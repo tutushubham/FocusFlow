@@ -1,0 +1,291 @@
+package com.tutushubham.keeportoss.feature.deck
+
+import android.widget.MediaController
+import android.widget.VideoView
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.tutushubham.keeportoss.core.decisions.Decision
+import com.tutushubham.keeportoss.core.ui.Thumbnail
+import com.tutushubham.keeportoss.core.ui.rememberThumbnail
+import io.github.tutushubham.designsystem.DsTokens
+import io.github.tutushubham.media.MediaItem
+import io.github.tutushubham.media.MediaType
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+
+/**
+ * The card with the one underneath, and the three buttons. Swipe left is toss, right is keep, and every swipe
+ * has a button that does the same. In a wide, short space the buttons sit at the sides.
+ */
+@Composable
+internal fun SwipeDeck(
+    current: MediaItem,
+    next: MediaItem?,
+    marked: Boolean,
+    canUndo: Boolean,
+    onDecide: (Decision) -> Unit,
+    onUndo: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // Written straight from the gesture, so the release always sees where the finger got to.
+    var offset by remember(current.id) { mutableFloatStateOf(0f) }
+    var width by remember { mutableStateOf(1f) }
+    var leaving by remember(current.id) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val still = DsTokens.reducedMotion
+    val fade = remember(current.id) { Animatable(1f) }
+    val decide by rememberUpdatedState(onDecide)
+
+    fun commit(decision: Decision) {
+        if (leaving) return
+        leaving = true
+        scope.launch {
+            // Reduced motion: the card fades instead of flying off.
+            if (still) {
+                fade.animateTo(0f)
+            } else {
+                val target = if (decision == Decision.Keep) width * 1.2f else -width * 1.2f
+                animate(offset, target) { value, _ -> offset = value }
+            }
+            decide(decision)
+        }
+    }
+
+    fun settle() {
+        scope.launch { animate(offset, 0f) { value, _ -> offset = value } }
+    }
+
+    val toss: @Composable (Modifier) -> Unit = {
+        val label = stringResource(R.string.deck_toss_label)
+        OutlinedButton(onClick = { commit(Decision.Toss) }, modifier = it.semantics { contentDescription = label }) {
+            Icon(painterResource(R.drawable.ic_bin), contentDescription = null)
+            Text(stringResource(R.string.deck_toss))
+        }
+    }
+    val undo: @Composable (Modifier) -> Unit = {
+        val label = stringResource(R.string.deck_undo_label)
+        FilledTonalButton(onClick = onUndo, enabled = canUndo, modifier = it.semantics { contentDescription = label }) {
+            Icon(painterResource(R.drawable.ic_undo), contentDescription = null)
+            Text(stringResource(R.string.deck_undo))
+        }
+    }
+    val keep: @Composable (Modifier) -> Unit = {
+        val label = stringResource(R.string.deck_keep_label)
+        Button(onClick = { commit(Decision.Keep) }, modifier = it.semantics { contentDescription = label }) {
+            Icon(painterResource(R.drawable.ic_check), contentDescription = null)
+            Text(stringResource(R.string.deck_keep))
+        }
+    }
+    val card: @Composable (Modifier) -> Unit = { cardModifier ->
+        val tossAction = stringResource(R.string.deck_toss)
+        val keepAction = stringResource(R.string.deck_keep)
+        Box(cardModifier) {
+            if (next != null) key(next.id) { Card(Modifier.fillMaxSize().padding(8.dp)) { Picture(next, playable = false) } }
+            key(current.id) {
+                Card(
+                    Modifier
+                        .fillMaxSize()
+                        .testTag(CARD_TAG)
+                        .graphicsLayer {
+                            translationX = offset
+                            rotationZ = offset / width * TILT
+                            alpha = fade.value
+                        }.pointerInput(current.id) {
+                            width = size.width.toFloat()
+                            detectHorizontalDragGestures(
+                                onDragEnd = {
+                                    when {
+                                        offset > size.width * COMMIT -> commit(Decision.Keep)
+                                        offset < -size.width * COMMIT -> commit(Decision.Toss)
+                                        else -> settle()
+                                    }
+                                },
+                                onDragCancel = ::settle,
+                            ) { change, amount ->
+                                change.consume()
+                                if (!leaving) offset += amount
+                            }
+                        }.semantics {
+                            customActions =
+                                listOf(
+                                    CustomAccessibilityAction(tossAction) {
+                                        commit(Decision.Toss)
+                                        true
+                                    },
+                                    CustomAccessibilityAction(keepAction) {
+                                        commit(Decision.Keep)
+                                        true
+                                    },
+                                )
+                        },
+                ) {
+                    Box(Modifier.fillMaxSize()) {
+                        Picture(current, playable = !leaving && offset == 0f)
+                        if (marked) Tag(stringResource(R.string.deck_marked_tag), Modifier.align(Alignment.TopCenter))
+                        if (abs(offset) > width * HINT) {
+                            val keeping = offset > 0
+                            Tag(
+                                stringResource(if (keeping) R.string.deck_keep else R.string.deck_toss),
+                                Modifier.align(if (keeping) Alignment.CenterStart else Alignment.CenterEnd),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        if (maxWidth > maxHeight) {
+            Row(
+                Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                toss(Modifier)
+                card(Modifier.weight(1f))
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    keep(Modifier)
+                    undo(Modifier)
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                card(Modifier.fillMaxWidth().weight(1f))
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    toss(Modifier.weight(1f))
+                    undo(Modifier.weight(1f))
+                    keep(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+/** A word on an opaque ground, so it reads over any photo. */
+@Composable
+private fun Tag(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text,
+        modifier
+            .padding(16.dp)
+            .background(MaterialTheme.colorScheme.inverseSurface, MaterialTheme.shapes.small)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        color = MaterialTheme.colorScheme.inverseOnSurface,
+        style = MaterialTheme.typography.titleLarge,
+    )
+}
+
+@Composable
+private fun Picture(
+    item: MediaItem,
+    playable: Boolean,
+) {
+    var playing by remember(item.id) { mutableStateOf(false) }
+    val video = item.type == MediaType.Video
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        // Swiping stops the video: the player leaves and the poster comes back.
+        if (video && playing && playable) {
+            AndroidView(
+                factory = { context ->
+                    VideoView(context).apply {
+                        setMediaController(MediaController(context).also { it.setAnchorView(this) })
+                        setVideoURI(item.uri)
+                        setOnPreparedListener { start() }
+                        setOnErrorListener { _, _, _ ->
+                            playing = false
+                            true
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+            return@BoxWithConstraints
+        }
+        val description = stringResource(if (video) R.string.deck_video else R.string.deck_photo)
+        when (val thumbnail = rememberThumbnail(item.uri, constraints.maxWidth, constraints.maxHeight)) {
+            Thumbnail.Loading -> {
+                CircularProgressIndicator()
+            }
+
+            Thumbnail.Unreadable -> {
+                Text(stringResource(R.string.deck_unreadable), Modifier.padding(16.dp))
+            }
+
+            is Thumbnail.Loaded -> {
+                Image(
+                    thumbnail.bitmap.asImageBitmap(),
+                    contentDescription = description,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit,
+                )
+            }
+        }
+        if (video && playable) {
+            IconButton(onClick = { playing = true }, modifier = Modifier.size(72.dp)) {
+                Icon(
+                    painterResource(R.drawable.ic_play),
+                    contentDescription = stringResource(R.string.deck_play),
+                    modifier =
+                        Modifier
+                            .size(64.dp)
+                            .background(MaterialTheme.colorScheme.inverseSurface, MaterialTheme.shapes.extraLarge),
+                    tint = MaterialTheme.colorScheme.inverseOnSurface,
+                )
+            }
+        }
+    }
+}
+
+internal const val CARD_TAG = "deck_card"
+private const val COMMIT = 0.4f
+private const val HINT = 0.05f
+private const val TILT = 8f

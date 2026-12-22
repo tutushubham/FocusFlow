@@ -1,0 +1,50 @@
+package com.tutushubham.keeportoss.core.decisions
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+
+// Robolectric sets an Android version, without which DataStore cannot replace its file on Windows.
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+@OptIn(ExperimentalCoroutinesApi::class)
+class ProgressStoreTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val file by lazy { File(folder.root, "deck.preferences_pb") }
+
+    @Test
+    fun progressSurvivesARestartAndIsDroppedWhenMediaStoreIsRebuilt() =
+        runTest {
+            val decisions = mapOf(1L to Decision.Keep, 2L to Decision.Toss)
+            val first = Job()
+            ProgressStore(PreferenceDataStoreFactory.create(scope = CoroutineScope(first + UnconfinedTestDispatcher())) { file })
+                .save("camera", "v1", decisions)
+            first.cancelAndJoin()
+
+            val second = Job()
+            val store =
+                ProgressStore(PreferenceDataStoreFactory.create(scope = CoroutineScope(second + UnconfinedTestDispatcher())) { file })
+
+            assertEquals(decisions, store.load("camera", "v1"))
+            assertEquals(mapOf("camera" to 2), store.reviewedCounts("v1").first())
+            assertEquals(emptyMap<Long, Decision>(), store.load("camera", "v2"))
+            store.clear("camera")
+            assertEquals(emptyMap<Long, Decision>(), store.load("camera", "v1"))
+            second.cancelAndJoin()
+        }
+}

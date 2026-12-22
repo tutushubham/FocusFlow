@@ -2,6 +2,7 @@ package com.tutushubham.keeportoss.feature.albums
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tutushubham.keeportoss.core.decisions.ProgressStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.tutushubham.media.Album
 import io.github.tutushubham.media.MediaSource
@@ -11,9 +12,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -24,6 +27,8 @@ sealed interface AlbumsState {
 
     data class Loaded(
         val albums: List<Album>,
+        /** Decided items by album id. */
+        val reviewed: Map<String, Int> = emptyMap(),
     ) : AlbumsState
 
     /** MediaStore did not answer. Not the same as an empty gallery. */
@@ -40,6 +45,7 @@ class AlbumsViewModel
     @Inject
     constructor(
         private val media: MediaSource,
+        private val progress: ProgressStore,
     ) : ViewModel() {
         private val read = MutableStateFlow(Read(PhotoAccess.None, 0))
 
@@ -60,7 +66,9 @@ class AlbumsViewModel
         private fun albums(): Flow<AlbumsState> =
             media
                 .albums()
-                .map<List<Album>, AlbumsState> { AlbumsState.Loaded(it) }
+                .combine(flow { emitAll(progress.reviewedCounts(media.version())) }) { albums, reviewed ->
+                    AlbumsState.Loaded(albums, reviewed) as AlbumsState
+                }
                 // Only after a failure: a re-read over a list keeps the list on screen.
                 .onStart {
                     if (failed) emit(AlbumsState.Loading)
