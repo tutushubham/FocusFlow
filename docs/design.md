@@ -30,7 +30,7 @@ Back: Deck, Review and Settings go back one step; Result goes to Albums; Albums 
 ## Screen: photo access explainer (G1)
 **Purpose:** say why access is needed before the system dialog, just in time (on first entry to Albums, not at launch).
 **Layout:** the `disclosure` sheet over Albums: title, short body, "Allow access" (primary), "Not now".
-**Wording:** title "Let Keep or Toss see your photos". Body "To show your albums and photos so you can pick what to keep. Photos never leave your phone. Nothing is deleted until you review it and confirm."
+**Wording:** title "Let Keep or Toss see your photos and videos". Body "To show your albums, photos and videos so you can pick what to keep. They never leave your phone. Nothing is deleted until you review it and confirm."
 **States:**
 - Declined ("Not now"): Albums shows the denied state; no further prompt.
 - Denied once by the system: "Allow access" asks again.

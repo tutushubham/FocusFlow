@@ -16,7 +16,7 @@ Out (v1): ads, duplicate or blur detection, cloud, accounts, SD-card-specific ha
 | ID | Requirement | Access and denial |
 |---|---|---|
 | G1 | Explain why photo access is needed before asking | None. Declined: the app says what is missing and offers to ask again |
-| G2 | List albums with cover, item count, size and progress | `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`. With selected-photos access, say that only the selection is shown |
+| G2 | List albums with cover, item count, size and progress | `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_VISUAL_USER_SELECTED` (Android 14+). With selected-photos access, say that only the selection is shown |
 | G3 | Swipe left to toss, right to keep, with buttons for both and an undo | As G2 |
 | G4 | Keep each album's progress so a session can resume | None |
 | G5 | Nothing is removed until the user reviews the marked items and confirms | System confirmation from `createTrashRequest` or `createDeleteRequest`. Cancel leaves everything |

@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only app settings are stored; they are backed up and transferred by default. -->
+<!-- App settings are backed up and transferred by default. Permission history belongs to one phone. -->
 <data-extraction-rules>
-    <cloud-backup />
-    <device-transfer />
+    <cloud-backup>
+        <exclude domain="sharedpref" path="photo_access.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="photo_access.xml" />
+    </device-transfer>
 </data-extraction-rules>
