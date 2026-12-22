@@ -19,4 +19,4 @@ Issues: https://github.com/tutushubham/FocusFlow/issues
 | `docs/research/` | Framing research |
 
 ## Status
-Foundation: the app builds with onboarding, a placeholder albums screen and settings. It reads no photos yet. Next: screen design, then albums.
+Foundation: the app builds with onboarding, a placeholder albums screen and settings. It reads no photos yet. Screens are specified in `docs/design.md`. Next: photo access and albums.
