@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import javax.inject.Inject
@@ -42,6 +43,8 @@ class AlbumsViewModel
     ) : ViewModel() {
         private val read = MutableStateFlow(Read(PhotoAccess.None, 0))
 
+        private var failed = false
+
         @OptIn(ExperimentalCoroutinesApi::class)
         val state: StateFlow<AlbumsState> =
             read
@@ -58,5 +61,12 @@ class AlbumsViewModel
             media
                 .albums()
                 .map<List<Album>, AlbumsState> { AlbumsState.Loaded(it) }
-                .catch { emit(AlbumsState.Failed) }
+                // Only after a failure: a re-read over a list keeps the list on screen.
+                .onStart {
+                    if (failed) emit(AlbumsState.Loading)
+                    failed = false
+                }.catch {
+                    failed = true
+                    emit(AlbumsState.Failed)
+                }
     }

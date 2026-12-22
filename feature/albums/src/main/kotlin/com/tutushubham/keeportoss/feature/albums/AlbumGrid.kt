@@ -38,11 +38,11 @@ import io.github.tutushubham.media.Album
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** One column on a compact width, then two to four. [header] spans the grid and scrolls with it. */
+/** One column on a compact width, then two to four. [header], if any, spans the grid and scrolls with it. */
 @Composable
 internal fun AlbumGrid(
     albums: List<Album>,
-    header: @Composable () -> Unit,
+    header: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
@@ -53,7 +53,7 @@ internal fun AlbumGrid(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(span = { GridItemSpan(maxLineSpan) }) { header() }
+            if (header != null) item(span = { GridItemSpan(maxLineSpan) }) { header() }
             items(albums, key = Album::id) { AlbumCard(it) }
         }
     }

@@ -43,12 +43,12 @@ Back: Deck, Review and Settings go back one step; Result goes to Albums; Albums 
 **Purpose:** choose an album; see progress.
 **Layout:** top bar "Albums" with a settings action. Compact: one column; medium and expanded: grid of 2 to 4 columns by width. Each `AlbumCard`: cover, name, "1,204 items · 3.4 GB", progress bar with "312 of 1,204 reviewed" ("Not started" at zero). A finished album shows "All reviewed" with a check; tapping offers "Review again" (resets progress after a confirm).
 **States:**
-- Loading: skeleton cards; TalkBack "Loading albums".
+- Loading: a spinner; TalkBack "Loading albums".
 - Empty: `EmptyState` "No photos found. Photos you take will show up here."
 - Denied: `EmptyState` "Keep or Toss needs photo access to show your albums." with "Allow access" or "Open settings".
 - Limited: banner "Showing only the photos you selected. Allow all photos to see every album." with "Change". Counts reflect the selection.
-- Error: `StateCard` "Couldn't read your photos." with "Retry".
-- Large (5,000+ items): counts and sizes stream in ("Counting..."); the list never blocks on them.
+- Error: `EmptyState` "Couldn't read your photos" with "Retry".
+- Large (5,000+ items): the gallery is read off the main thread, with the loading state until it is done.
 **Interaction:** tap opens the deck at the saved position; the list updates itself when the gallery changes. Progress and the tap arrive with the deck.
 **Accessibility:** a card reads "Camera, 1,204 items, 3.4 gigabytes, 312 reviewed"; progress has a progress role; the card is one target of 48dp or more.
 **Events:** `albums_viewed(count)`, `album_opened(items, resumed)`.

@@ -270,4 +270,17 @@ class AlbumsScreenTest {
         rule.onNodeWithText(text(R.string.access_allow)).assertIsDisplayed()
         assertFalse(AccessHistory(app).permanentlyDenied)
     }
+
+    @Test
+    fun selectedPhotosKeepsTheBannerAboveTheAlbums() {
+        media.library.value = mapOf("Camera" to listOf(testMediaItem(1)))
+        shadowOf(app).grantPermissions(READ_MEDIA_VISUAL_USER_SELECTED)
+
+        show()
+        rule.waitForIdle()
+
+        rule.onNodeWithText(text(R.string.access_limited)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.access_change)).assertIsDisplayed()
+        rule.onNodeWithText("Camera").assertIsDisplayed()
+    }
 }

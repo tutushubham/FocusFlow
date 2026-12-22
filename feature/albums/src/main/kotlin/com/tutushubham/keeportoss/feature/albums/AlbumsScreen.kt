@@ -157,7 +157,7 @@ internal fun AlbumsContent(
                 }
 
                 albums is AlbumsState.Loaded && albums.albums.isNotEmpty() -> {
-                    AlbumGrid(albums.albums, header = banner)
+                    AlbumGrid(albums.albums, header = banner.takeIf { access == PhotoAccess.Limited })
                 }
 
                 else -> {
