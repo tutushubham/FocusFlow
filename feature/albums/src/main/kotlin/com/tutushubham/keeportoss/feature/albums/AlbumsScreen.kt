@@ -1,25 +1,111 @@
 package com.tutushubham.keeportoss.feature.albums
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.tutushubham.keeportoss.core.ui.MaxWidthColumn
 import io.github.tutushubham.designsystem.EmptyState
+import io.github.tutushubham.disclosure.DisclosureResult
+import io.github.tutushubham.disclosure.DisclosureTarget
+import io.github.tutushubham.disclosure.DisclosureText
+import io.github.tutushubham.disclosure.rememberDisclosureRequester
 
+/**
+ * Albums behind photo access (G1): the explanation is shown on first entry and the system is asked only after
+ * "Allow access". The access is read again on every resume, because it can change in system settings.
+ */
 @Composable
 fun AlbumsScreen(onOpenSettings: () -> Unit) {
+    val context = LocalContext.current
+    var access by remember { mutableStateOf(context.photoAccess()) }
+    var permanentlyDenied by rememberSaveable { mutableStateOf(false) }
+    var offered by rememberSaveable { mutableStateOf(false) }
+    val permissions = remember { photoPermissions(Build.VERSION.SDK_INT) }
+
+    val requester =
+        rememberDisclosureRequester(
+            target = DisclosureTarget.Runtime(permissions),
+            text =
+                DisclosureText(
+                    title = stringResource(R.string.access_title),
+                    body = stringResource(R.string.access_body),
+                    acceptLabel = stringResource(R.string.access_allow),
+                    declineLabel = stringResource(R.string.access_decline),
+                    settingsNote = stringResource(R.string.access_off),
+                    settingsLabel = stringResource(R.string.access_open_settings),
+                ),
+        ) { result ->
+            // "Selected photos" leaves two permissions refused, so what was granted decides, not the result.
+            access = context.photoAccess()
+            permanentlyDenied = access == PhotoAccess.None && result == DisclosureResult.PermanentlyDenied
+        }
+    // The user already accepted the explanation when access is limited: this reopens the system picker.
+    val changeSelection =
+        rememberLauncherForActivityResult(RequestMultiplePermissions()) { access = context.photoAccess() }
+
+    LifecycleResumeEffect(Unit) {
+        access = context.photoAccess()
+        if (access != PhotoAccess.None) permanentlyDenied = false
+        onPauseOrDispose { }
+    }
+    LaunchedEffect(Unit) {
+        if (!offered && access == PhotoAccess.None) {
+            offered = true
+            requester.launch()
+        }
+    }
+
+    AlbumsContent(
+        access = access,
+        permanentlyDenied = permanentlyDenied,
+        onAllow = requester::launch,
+        onOpenAppInfo = { context.openAppInfo() },
+        onChangeSelection = { changeSelection.launch(permissions.toTypedArray()) },
+        onOpenSettings = onOpenSettings,
+    )
+}
+
+@Composable
+internal fun AlbumsContent(
+    access: PhotoAccess,
+    permanentlyDenied: Boolean,
+    onAllow: () -> Unit,
+    onOpenAppInfo: () -> Unit,
+    onChangeSelection: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
     MaxWidthColumn(Modifier.safeDrawingPadding()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -29,15 +115,43 @@ fun AlbumsScreen(onOpenSettings: () -> Unit) {
             Text(
                 stringResource(R.string.albums_title),
                 style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.semantics { heading() },
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
             TextButton(onClick = onOpenSettings) {
                 Text(stringResource(R.string.albums_settings))
             }
         }
-        EmptyState(
-            title = stringResource(R.string.albums_empty_title),
-            reason = stringResource(R.string.albums_empty_reason),
-        )
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            if (access == PhotoAccess.Limited) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    Text(stringResource(R.string.access_limited), style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = onChangeSelection) { Text(stringResource(R.string.access_change)) }
+                }
+            }
+            if (access == PhotoAccess.None) {
+                EmptyState(
+                    title = stringResource(R.string.access_denied_title),
+                    reason = stringResource(if (permanentlyDenied) R.string.access_off else R.string.access_denied_reason),
+                ) {
+                    Button(onClick = if (permanentlyDenied) onOpenAppInfo else onAllow) {
+                        Text(stringResource(if (permanentlyDenied) R.string.access_open_settings else R.string.access_allow))
+                    }
+                }
+            } else {
+                EmptyState(
+                    title = stringResource(R.string.albums_empty_title),
+                    reason = stringResource(R.string.albums_empty_reason),
+                )
+            }
+        }
+    }
+}
+
+private fun Context.openAppInfo() {
+    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+    try {
+        startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        // No App Info screen on this device: the message on screen still says where access is turned on.
     }
 }

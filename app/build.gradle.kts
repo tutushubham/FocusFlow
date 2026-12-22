@@ -13,7 +13,7 @@ android {
     }
     defaultConfig {
         applicationId = "com.tutushubham.keeportoss"
-        minSdk = 31
+        minSdk = 33
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
@@ -30,6 +30,24 @@ android {
     buildFeatures { compose = true }
 }
 
+// The permission guard test reads the release manifest as merged, so a library cannot add a permission unseen.
+abstract class MergedManifest : CommandLineArgumentProvider {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val file: RegularFileProperty
+
+    override fun asArguments() = listOf("-DmergedManifest=${file.get().asFile.absolutePath}")
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val manifest = variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.MERGED_MANIFEST)
+        tasks.withType<Test>().configureEach {
+            jvmArgumentProviders.add(objects.newInstance<MergedManifest>().apply { file.set(manifest) })
+        }
+    }
+}
+
 dependencies {
     implementation(project(":core:ui"))
     implementation(project(":feature:onboarding"))
@@ -40,4 +58,6 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+
+    testImplementation(libs.junit)
 }
