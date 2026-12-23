@@ -28,6 +28,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 
 /**
  * Plays [uri] in place, with pause and resume. A TextureView, not a VideoView: the latter's surface did not
@@ -44,6 +46,8 @@ internal fun VideoPlayer(
     var paused by remember(uri) { mutableStateOf(false) }
     var ratio by remember(uri) { mutableFloatStateOf(0f) }
     DisposableEffect(player) { onDispose { player.release() } }
+    // The surface outlives a stop, so without this the video plays on behind the home screen.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { end() }
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         AndroidView(
