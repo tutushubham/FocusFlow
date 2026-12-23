@@ -21,7 +21,7 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "keep-or-toss"
-include(":app", ":core:ui", ":feature:onboarding", ":feature:albums", ":feature:settings")
+include(":app", ":core:ui", ":feature:onboarding", ":feature:albums", ":feature:settings", ":feature:deck", ":core:decisions")
 
 // android-libs is built from source until its first release (docs/architecture.md, Building).
 val factoryLibs =

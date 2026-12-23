@@ -22,6 +22,7 @@ android {
 
 dependencies {
     implementation(project(":core:ui"))
+    implementation(project(":core:decisions"))
     implementation(libs.factory.disclosure)
     implementation(libs.factory.media)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
@@ -34,6 +35,7 @@ dependencies {
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.junit)
     testImplementation(libs.factory.testing)
+    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(platform(libs.androidx.compose.bom))

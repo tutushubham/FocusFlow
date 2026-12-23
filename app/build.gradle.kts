@@ -61,6 +61,8 @@ dependencies {
     implementation(project(":feature:onboarding"))
     implementation(project(":feature:albums"))
     implementation(project(":feature:settings"))
+    implementation(project(":feature:deck"))
+    implementation(project(":core:decisions"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.navigation.compose)

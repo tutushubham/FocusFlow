@@ -1,12 +1,15 @@
 package com.tutushubham.keeportoss.navigation
 
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.tutushubham.keeportoss.feature.albums.AlbumsScreen
+import com.tutushubham.keeportoss.feature.deck.DeckScreen
 import com.tutushubham.keeportoss.feature.onboarding.OnboardingRoute
 import com.tutushubham.keeportoss.feature.settings.SettingsRoute
 
@@ -14,6 +17,7 @@ private object Routes {
     const val ONBOARDING = "onboarding"
     const val ALBUMS = "albums"
     const val SETTINGS = "settings"
+    const val DECK = "deck?albumId={albumId}&title={title}"
 }
 
 @Composable
@@ -35,7 +39,22 @@ fun RootNavHost(onboardingDone: Boolean) {
         composable(Routes.ALBUMS) {
             AlbumsScreen(
                 onOpenSettings = dropUnlessResumed { navController.navigate(Routes.SETTINGS) },
+                onOpenAlbum = { id, title ->
+                    // A second tap while the screen is changing opens nothing.
+                    if (navController.currentDestination?.route ==
+                        Routes.ALBUMS
+                    ) {
+                        navController.navigate("deck?albumId=${Uri.encode(id)}&title=${Uri.encode(title)}")
+                    }
+                },
             )
+        }
+        composable(
+            Routes.DECK,
+            // Both may be empty: items in no folder have the album id "".
+            arguments = listOf("albumId", "title").map { navArgument(it) { defaultValue = "" } },
+        ) {
+            DeckScreen(onBack = dropUnlessResumed { navController.popBackStack() })
         }
         composable(Routes.SETTINGS) {
             SettingsRoute(

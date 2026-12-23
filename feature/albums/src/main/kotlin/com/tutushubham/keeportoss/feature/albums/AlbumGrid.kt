@@ -1,9 +1,7 @@
 package com.tutushubham.keeportoss.feature.albums
 
-import android.graphics.Bitmap
 import android.net.Uri
 import android.text.format.Formatter
-import android.util.Size
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -19,11 +17,10 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Card
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,16 +29,17 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.tutushubham.keeportoss.core.ui.Thumbnail
+import com.tutushubham.keeportoss.core.ui.rememberThumbnail
 import io.github.tutushubham.media.Album
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /** One column on a compact width, then two to four. [header], if any, spans the grid and scrolls with it. */
 @Composable
 internal fun AlbumGrid(
     albums: List<Album>,
+    reviewed: Map<String, Int>,
+    onOpen: (id: String, title: String) -> Unit,
     header: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
@@ -54,16 +52,22 @@ internal fun AlbumGrid(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (header != null) item(span = { GridItemSpan(maxLineSpan) }) { header() }
-            items(albums, key = Album::id) { AlbumCard(it) }
+            items(albums, key = Album::id) { AlbumCard(it, reviewed[it.id] ?: 0, onOpen) }
         }
     }
 }
 
-/** Not tappable yet: the deck it opens is a later card. TalkBack reads it as one item. */
+/** TalkBack reads it as one item. [reviewed] can count items that have since gone, so it is capped. */
 @Composable
-private fun AlbumCard(album: Album) {
+private fun AlbumCard(
+    album: Album,
+    reviewed: Int,
+    onOpen: (id: String, title: String) -> Unit,
+) {
+    val title = album.name ?: stringResource(R.string.album_unnamed)
+    val done = reviewed.coerceAtMost(album.count)
     val size = Formatter.formatShortFileSize(LocalContext.current, album.bytes)
-    Card(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+    Card(onClick = { onOpen(album.id, title) }, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -71,11 +75,20 @@ private fun AlbumCard(album: Album) {
         ) {
             Cover(album.cover.uri)
             Column {
-                Text(album.name ?: stringResource(R.string.album_unnamed), style = MaterialTheme.typography.titleMedium)
+                Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(
                     pluralStringResource(R.plurals.album_summary, album.count, album.count, size),
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                Text(
+                    when (done) {
+                        0 -> stringResource(R.string.album_not_started)
+                        album.count -> stringResource(R.string.album_all_reviewed)
+                        else -> stringResource(R.string.album_progress, done, album.count)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                LinearProgressIndicator(progress = { done.toFloat() / album.count }, modifier = Modifier.fillMaxWidth())
             }
         }
     }
@@ -83,19 +96,13 @@ private fun AlbumCard(album: Album) {
 
 @Composable
 private fun Cover(uri: Uri) {
-    val resolver = LocalContext.current.contentResolver
-    val cover by produceState<Bitmap?>(null, uri) {
-        value =
-            withContext(Dispatchers.IO) {
-                // A cover that cannot be decoded (gone, corrupt, no access) leaves the plain square.
-                runCatching { resolver.loadThumbnail(uri, Size(256, 256), null) }.getOrNull()
-            }
-    }
+    val cover = (rememberThumbnail(uri, 256, 256) as? Thumbnail.Loaded)?.bitmap
     val shape =
         Modifier
             .size(72.dp)
             .clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surfaceVariant)
+    // A cover that cannot be decoded leaves the plain square.
     cover?.let { Image(it.asImageBitmap(), contentDescription = null, modifier = shape, contentScale = ContentScale.Crop) }
         ?: Column(shape) {}
 }

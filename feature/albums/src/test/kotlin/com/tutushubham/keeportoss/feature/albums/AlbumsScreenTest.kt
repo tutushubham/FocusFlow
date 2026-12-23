@@ -13,29 +13,36 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.core.app.ActivityOptionsCompat
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
+import com.tutushubham.keeportoss.core.decisions.Decision
+import com.tutushubham.keeportoss.core.decisions.ProgressStore
 import com.tutushubham.keeportoss.core.ui.AppTheme
 import io.github.tutushubham.media.MediaSource
 import io.github.tutushubham.testing.FakeMediaSource
 import io.github.tutushubham.testing.testMediaItem
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.io.File
 import java.io.IOException
 
 /** Records system requests and answers them when the test says so. */
@@ -67,6 +74,14 @@ class AlbumsScreenTest {
     private val app: Application = ApplicationProvider.getApplicationContext()
     private val registry = FakeRegistry()
     private val media = FakeMediaSource()
+    private val opened = mutableListOf<String>()
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val progress by lazy {
+        ProgressStore(PreferenceDataStoreFactory.create { File(folder.root, "deck.preferences_pb") })
+    }
     private var failures = 0
 
     /** The fake gallery, failing its first [failures] reads. */
@@ -89,7 +104,13 @@ class AlbumsScreenTest {
             }
         rule.setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) {
-                AppTheme { AlbumsScreen(onOpenSettings = {}, viewModel = remember { AlbumsViewModel(source) }) }
+                AppTheme {
+                    AlbumsScreen(
+                        onOpenSettings = {},
+                        onOpenAlbum = { id, _ -> opened += id },
+                        viewModel = remember { AlbumsViewModel(source, progress) },
+                    )
+                }
             }
         }
     }
@@ -145,9 +166,7 @@ class AlbumsScreenTest {
 
     @Test
     fun fullAccessAsksNothing() {
-        shadowOf(app).grantPermissions(READ_MEDIA_IMAGES, READ_MEDIA_VIDEO)
-
-        show()
+        showWithAccess()
 
         rule.onNodeWithText(text(R.string.albums_empty_title)).assertIsDisplayed()
         rule.onNodeWithText(text(R.string.access_title)).assertDoesNotExist()
@@ -160,7 +179,7 @@ class AlbumsScreenTest {
         var allowed = 0
         rule.setContent {
             AppTheme {
-                AlbumsContent(PhotoAccess.None, true, AlbumsState.Loading, {}, { allowed++ }, { opened++ }, {}, {})
+                AlbumsContent(PhotoAccess.None, true, AlbumsState.Loading, {}, { _, _ -> }, { allowed++ }, { opened++ }, {}, {})
             }
         }
 
@@ -199,7 +218,7 @@ class AlbumsScreenTest {
         rule.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
         shadowOf(app).grantPermissions(READ_MEDIA_IMAGES, READ_MEDIA_VIDEO)
         rule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        rule.waitForIdle()
+        awaitLoaded()
 
         rule.onNodeWithText(text(R.string.albums_empty_title)).assertIsDisplayed()
         assertFalse(AccessHistory(app).permanentlyDenied)
@@ -221,7 +240,15 @@ class AlbumsScreenTest {
     private fun showWithAccess() {
         shadowOf(app).grantPermissions(READ_MEDIA_IMAGES, READ_MEDIA_VIDEO)
         show()
+        awaitLoaded()
+    }
+
+    /** Progress is read from disk off the main thread, which idling does not wait for. */
+    private fun awaitLoaded() {
         rule.waitForIdle()
+        rule.waitUntil(5_000) {
+            rule.onAllNodesWithContentDescription(text(R.string.albums_loading)).fetchSemanticsNodes().isEmpty()
+        }
     }
 
     @Test
@@ -254,6 +281,7 @@ class AlbumsScreenTest {
 
         click(R.string.albums_retry)
 
+        awaitLoaded()
         rule.onNodeWithText("Camera").assertIsDisplayed()
     }
 
@@ -282,5 +310,27 @@ class AlbumsScreenTest {
         rule.onNodeWithText(text(R.string.access_limited)).assertIsDisplayed()
         rule.onNodeWithText(text(R.string.access_change)).assertIsDisplayed()
         rule.onNodeWithText("Camera").assertIsDisplayed()
+    }
+
+    @Test
+    fun anAlbumShowsItsProgressAndOpens() {
+        media.library.value = mapOf("Camera" to listOf(testMediaItem(1), testMediaItem(2)))
+        runBlocking { progress.save("Camera", "1", mapOf(1L to Decision.Keep)) }
+
+        showWithAccess()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("1 of 2 reviewed").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Camera").performClick()
+
+        assertEquals(listOf("Camera"), opened)
+    }
+
+    @Test
+    fun decisionsOnDeletedItemsDoNotCountAsProgress() {
+        media.library.value = mapOf("Camera" to listOf(testMediaItem(3), testMediaItem(4)))
+        runBlocking { progress.save("Camera", "1", mapOf(1L to Decision.Keep, 2L to Decision.Toss)) }
+
+        showWithAccess()
+
+        rule.onNodeWithText("Not started").assertIsDisplayed()
     }
 }

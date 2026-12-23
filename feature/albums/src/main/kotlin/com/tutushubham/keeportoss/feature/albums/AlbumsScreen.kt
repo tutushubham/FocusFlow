@@ -57,6 +57,7 @@ import io.github.tutushubham.disclosure.rememberDisclosureRequester
 @Composable
 fun AlbumsScreen(
     onOpenSettings: () -> Unit,
+    onOpenAlbum: (id: String, title: String) -> Unit,
     viewModel: AlbumsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -113,6 +114,7 @@ fun AlbumsScreen(
         access = access,
         albums = albums,
         onRetry = viewModel::reload,
+        onOpenAlbum = onOpenAlbum,
         permanentlyDenied = permanentlyDenied,
         onAllow = requester::launch,
         onOpenAppInfo = { context.openAppInfo() },
@@ -127,6 +129,7 @@ internal fun AlbumsContent(
     permanentlyDenied: Boolean,
     albums: AlbumsState,
     onRetry: () -> Unit,
+    onOpenAlbum: (id: String, title: String) -> Unit,
     onAllow: () -> Unit,
     onOpenAppInfo: () -> Unit,
     onChangeSelection: () -> Unit,
@@ -157,7 +160,7 @@ internal fun AlbumsContent(
                 }
 
                 albums is AlbumsState.Loaded && albums.albums.isNotEmpty() -> {
-                    AlbumGrid(albums.albums, header = banner.takeIf { access == PhotoAccess.Limited })
+                    AlbumGrid(albums.albums, albums.reviewed, onOpenAlbum, header = banner.takeIf { access == PhotoAccess.Limited })
                 }
 
                 else -> {
