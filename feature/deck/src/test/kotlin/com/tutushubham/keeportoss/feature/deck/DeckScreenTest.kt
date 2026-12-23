@@ -65,13 +65,14 @@ class DeckScreenTest {
         rule.setContent {
             DeckScreen(
                 onBack = {},
+                onReview = {},
                 viewModel =
                     remember {
                         DeckViewModel(SavedStateHandle(mapOf("albumId" to "Camera", "title" to "Camera")), media, progress)
                     },
             )
         }
-        waitFor("0 marked to toss")
+        waitFor("Review (0 to toss)")
     }
 
     private fun waitFor(text: String) {
@@ -106,7 +107,7 @@ class DeckScreenTest {
         tap("Undo last decision")
 
         waitFor("1 of 3")
-        rule.onNodeWithText("0 marked to toss").assertIsDisplayed()
+        rule.onNodeWithText("Review (0 to toss)").assertIsDisplayed()
         assertEquals(emptyMap<Long, Decision>(), stored())
     }
 

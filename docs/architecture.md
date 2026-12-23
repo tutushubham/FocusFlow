@@ -9,9 +9,10 @@
 | `feature:onboarding` | First-run pages |
 | `feature:albums` | Albums screen |
 | `feature:deck` | Swipe deck screen |
+| `feature:review` | Review grid and removal |
 | `feature:settings` | Theme and haptics |
 
-From `android-libs` (built from source): `designsystem`, `prefs`, `disclosure` (before the photo permission), `media` (albums). Planned: `safety` with `media` as the only removal path.
+From `android-libs` (built from source): `designsystem`, `prefs`, `disclosure` (before the photo permission), `media` (albums). `safety` with `media` is the only removal path.
 
 ## Decisions
 - FocusFlow's `core:model`, `core:domain` and `core:data` are gone: they held only study-session data, and `prefs` covers the settings. A layer returns when a feature needs it.

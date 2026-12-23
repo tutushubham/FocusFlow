@@ -108,6 +108,22 @@ class DeckViewModel
             if (deck.current == id) deck.decide(decision) else deck
         }
 
+        /** Back on screen: the review may have changed or removed what was decided here. */
+        fun refresh() {
+            viewModelScope.launch {
+                lock.withLock {
+                    val open = mutable.value as? DeckState.Open ?: return@withLock
+                    runCatchingRead {
+                        val stored = progress.load(albumId, version)
+                        if (stored != open.deck.decisions) {
+                            val history = open.deck.history.filter { it in stored }
+                            mutable.value = open.copy(deck = open.deck.copy(decisions = stored, history = history), last = null)
+                        }
+                    }
+                }
+            }
+        }
+
         fun undo() = change(Action.Undone) { it.undo() }
 
         /** Saved first, shown second: the next card never appears over an unsaved decision. */

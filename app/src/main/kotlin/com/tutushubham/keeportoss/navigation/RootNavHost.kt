@@ -11,12 +11,14 @@ import androidx.navigation.navArgument
 import com.tutushubham.keeportoss.feature.albums.AlbumsScreen
 import com.tutushubham.keeportoss.feature.deck.DeckScreen
 import com.tutushubham.keeportoss.feature.onboarding.OnboardingRoute
+import com.tutushubham.keeportoss.feature.review.ReviewScreen
 import com.tutushubham.keeportoss.feature.settings.SettingsRoute
 
 private object Routes {
     const val ONBOARDING = "onboarding"
     const val ALBUMS = "albums"
     const val SETTINGS = "settings"
+    const val REVIEW = "review?albumId={albumId}"
     const val DECK = "deck?albumId={albumId}&title={title}"
 }
 
@@ -53,8 +55,15 @@ fun RootNavHost(onboardingDone: Boolean) {
             Routes.DECK,
             // Both may be empty: items in no folder have the album id "".
             arguments = listOf("albumId", "title").map { navArgument(it) { defaultValue = "" } },
-        ) {
-            DeckScreen(onBack = dropUnlessResumed { navController.popBackStack() })
+        ) { entry ->
+            val albumId = entry.arguments?.getString("albumId").orEmpty()
+            DeckScreen(
+                onBack = dropUnlessResumed { navController.popBackStack() },
+                onReview = dropUnlessResumed { navController.navigate("review?albumId=${Uri.encode(albumId)}") },
+            )
+        }
+        composable(Routes.REVIEW, arguments = listOf(navArgument("albumId") { defaultValue = "" })) {
+            ReviewScreen(onBack = dropUnlessResumed { navController.popBackStack() })
         }
         composable(Routes.SETTINGS) {
             SettingsRoute(

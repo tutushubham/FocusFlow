@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="review_title">Review</string>
+    <string name="review_back">Back</string>
+    <string name="review_more">More options</string>
+    <string name="review_loading">Loading marked items</string>
+    <string name="review_error_title">Something went wrong</string>
+    <string name="review_error_reason">Your photos or your progress couldn\'t be read or saved.</string>
+    <string name="review_retry">Retry</string>
+    <string name="review_delete">Delete permanently</string>
+    <string name="review_trash">Move %1$,d to trash</string>
+    <string name="review_nothing">Nothing selected</string>
+    <string name="review_back_to_deck">Back to deck</string>
+    <string name="review_trash_note">Trashed photos stay on your phone for about 30 days before they free space.</string>
+    <string name="review_waiting">Waiting for confirmation</string>
+    <string name="review_steps">Done in %1$,d steps</string>
+    <string name="review_empty_title">Nothing to review</string>
+    <string name="review_empty_reason">No items are marked to toss.</string>
+    <string name="review_nothing_removed">Nothing was removed.</string>
+    <string name="review_keep_it">keep it</string>
+    <string name="review_toss_it">mark it to toss</string>
+    <string name="review_preview">preview</string>
+    <string name="review_photo_toss">Photo, marked to toss</string>
+    <string name="review_photo_keep">Photo, keeping</string>
+    <string name="review_video_toss">Video, marked to toss</string>
+    <string name="review_video_keep">Video, keeping</string>
+    <plurals name="review_subtitle">
+        <item quantity="one">%1$,d to toss · %2$s</item>
+        <item quantity="other">%1$,d to toss · %2$s</item>
+    </plurals>
+    <plurals name="review_delete_summary">
+        <item quantity="one">Delete %1$,d item permanently? This frees about %2$s and can\'t be undone.</item>
+        <item quantity="other">Delete %1$,d items permanently? This frees about %2$s and can\'t be undone.</item>
+    </plurals>
+    <plurals name="review_trashed">
+        <item quantity="one">%1$,d item moved to trash.</item>
+        <item quantity="other">%1$,d items moved to trash.</item>
+    </plurals>
+    <plurals name="review_deleted">
+        <item quantity="one">%1$,d item deleted. %2$s freed.</item>
+        <item quantity="other">%1$,d items deleted. %2$s freed.</item>
+    </plurals>
+    <plurals name="review_not_removed">
+        <item quantity="one">%1$,d was not removed.</item>
+        <item quantity="other">%1$,d were not removed.</item>
+    </plurals>
+    <plurals name="review_unknown">
+        <item quantity="one">Couldn\'t check what happened to %1$,d item. Look in your gallery.</item>
+        <item quantity="other">Couldn\'t check what happened to %1$,d items. Look in your gallery.</item>
+    </plurals>
+    <plurals name="review_gone">
+        <item quantity="one">%1$,d item was already gone.</item>
+        <item quantity="other">%1$,d items were already gone.</item>
+    </plurals>
+</resources>
