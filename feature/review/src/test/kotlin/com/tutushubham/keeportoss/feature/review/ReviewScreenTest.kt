@@ -2,8 +2,15 @@ package com.tutushubham.keeportoss.feature.review
 
 import android.Manifest.permission.READ_MEDIA_IMAGES
 import android.Manifest.permission.READ_MEDIA_VIDEO
+import android.app.Activity
+import android.content.Intent
 import android.os.Looper
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
@@ -15,6 +22,7 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.core.app.ActivityOptionsCompat
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.SavedStateHandle
 import com.tutushubham.keeportoss.core.decisions.Decision
@@ -218,5 +226,67 @@ class ReviewScreenTest {
         await { open.ticked.isEmpty() }
 
         rule.onNodeWithText("Nothing selected").assertIsNotEnabled()
+    }
+
+    @Test
+    fun anUntickIsHonouredByATrashTappedStraightAfterIt() {
+        show()
+        rule.mainClock.autoAdvance = false
+
+        // Nothing is allowed to run between the two: the save of the untick is still waiting.
+        rule.runOnUiThread {
+            model.toggle(1)
+            model.remove(RemovalKind.Trash)
+        }
+        rule.mainClock.autoAdvance = true
+        await { open.request != null }
+        model.answered(true)
+        await { open.report != null }
+
+        assertEquals(setOf(1L, 3L), ids())
+    }
+
+    @Test
+    fun aMarkOnAnItemGoneBeforeTheScreenOpenedIsForgotten() {
+        // The process died with the dialog up, the items were trashed, and nothing recorded it.
+        media.library.value = mapOf("Camera" to listOf(items[2]))
+
+        show()
+        await { stored().size == 1 }
+
+        assertEquals(mapOf(3L to Decision.Keep), stored())
+    }
+
+    @Test
+    fun theScreenLaunchesTheSystemDialogOnceAndUsesItsAnswer() {
+        var launches = 0
+        val registry =
+            object : ActivityResultRegistry() {
+                override fun <I, O> onLaunch(
+                    requestCode: Int,
+                    contract: ActivityResultContract<I, O>,
+                    input: I,
+                    options: ActivityOptionsCompat?,
+                ) {
+                    launches++
+                    dispatchResult(requestCode, Activity.RESULT_OK, Intent())
+                }
+            }
+        val owner =
+            object : ActivityResultRegistryOwner {
+                override val activityResultRegistry = registry
+            }
+        rule.setContent {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) {
+                ReviewScreen(onBack = {}, viewModel = model)
+            }
+        }
+        await { model.state.value is ReviewState.Open }
+
+        rule.onNodeWithText("Move 2 to trash").performClick()
+        await { open.report != null }
+
+        assertEquals(1, launches)
+        assertEquals(setOf(3L), ids())
     }
 }

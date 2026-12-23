@@ -25,7 +25,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.io.IOException
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -107,37 +106,55 @@ class ReviewViewModel
                         media
                             .items(albumId)
                             .catch { mutable.value = ReviewState.Failed }
-                            .collect { lock.withLock { show(it) } }
+                            .collect {
+                                // MediaStore was rebuilt: the ids in hand may name other files now.
+                                if (media.version() != version) load() else lock.withLock { show(it) }
+                            }
                     }
                 }
         }
 
-        private fun show(newItems: List<MediaItem>) {
+        private suspend fun show(newItems: List<MediaItem>) {
             val present = newItems.mapTo(HashSet()) { it.id }
             val open = mutable.value as? ReviewState.Open
             // While the dialog is up, what disappears is being removed by it; the report covers that.
             val gone = if (open == null || open.waiting) 0 else open.cells.count { it.item.id !in present }
             items = newItems
+            forgetGone(present, waiting = open?.waiting == true)
             listed = listed + newItems.map { it.id }.filter { decisions[it] == Decision.Toss }
             mutable.value = (open ?: ReviewState.Open(emptyList())).copy(cells = cells(), gone = (open?.gone ?: 0) + gone)
         }
 
+        /**
+         * With access to everything, a marked item missing from its album is gone (trashed, deleted or moved), so the
+         * mark goes too: one restored later is not marked again, even if the process died during the removal. With a
+         * selection, missing may only mean not selected.
+         */
+        private suspend fun forgetGone(
+            present: Set<Long>,
+            waiting: Boolean,
+        ) {
+            if (waiting || media.access() != MediaAccess.Full) return
+            val stale = decisions.filter { it.value == Decision.Toss && it.key !in present }.keys
+            if (stale.isEmpty()) return
+            decisions = decisions - stale
+            progress.save(albumId, version, decisions)
+        }
+
         private fun cells(): List<Cell> = items.filter { it.id in listed }.map { Cell(it, decisions[it.id] == Decision.Toss) }
 
-        /** Puts an item back to keep, or marks it again. Saved at once, so the set survives the process. */
+        /**
+         * Puts an item back to keep, or marks it again. The screen changes before anything suspends, so a removal
+         * tapped straight afterwards uses the new set; the save follows, so the set survives the process.
+         */
         fun toggle(id: Long) {
+            val open = mutable.value as? ReviewState.Open ?: return
+            if (open.waiting || id !in listed) return
+            decisions = decisions + (id to if (decisions[id] == Decision.Toss) Decision.Keep else Decision.Toss)
+            mutable.value = open.copy(cells = cells(), report = null, gone = 0)
             viewModelScope.launch {
-                lock.withLock {
-                    val open = mutable.value as? ReviewState.Open ?: return@withLock
-                    if (open.waiting || id !in listed) return@withLock
-                    failingSafely {
-                        val next = if (decisions[id] == Decision.Toss) Decision.Keep else Decision.Toss
-                        val changed = decisions + (id to next)
-                        progress.save(albumId, version, changed)
-                        decisions = changed
-                        mutable.value = open.copy(cells = cells(), report = null, gone = 0)
-                    }
-                }
+                // Whatever is current by the time it is this save's turn, so a late one never writes an old set.
+                lock.withLock { failingSafely { progress.save(albumId, version, decisions) } }
             }
         }
 
@@ -191,7 +208,11 @@ class ReviewViewModel
             // A failed save must not hide what was removed: at worst a restored photo is still marked.
             try {
                 progress.save(albumId, version, decisions)
-            } catch (_: IOException) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (
+                @Suppress("TooGenericExceptionCaught") _: Exception,
+            ) {
             }
             update { it.copy(cells = cells(), report = report) }
         }

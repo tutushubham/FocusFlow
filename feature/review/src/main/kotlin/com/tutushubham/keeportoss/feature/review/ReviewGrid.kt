@@ -3,6 +3,7 @@ package com.tutushubham.keeportoss.feature.review
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -102,8 +103,17 @@ internal fun ReviewGrid(
         }
     }
     cells.firstOrNull { it.item.id == previewing }?.let { cell ->
+        val close = stringResource(R.string.review_close_preview)
         Dialog(onDismissRequest = { previewing = null }) {
-            Picture(cell.item, 1600, ContentScale.Fit, Modifier.fillMaxSize())
+            Picture(
+                cell.item,
+                1600,
+                ContentScale.Fit,
+                Modifier
+                    .fillMaxSize()
+                    .clickable(onClickLabel = close) { previewing = null }
+                    .semantics { contentDescription = close },
+            )
         }
     }
 }

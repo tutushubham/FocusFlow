@@ -192,7 +192,7 @@ private fun OpenReview(
         Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (state.waiting) {
                 CircularProgressIndicator()
-                Text(stringResource(R.string.review_waiting))
+                Text(stringResource(R.string.review_waiting), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             } else {
                 if (count > MAX_ITEMS_PER_REQUEST) {
                     val steps = (count + MAX_ITEMS_PER_REQUEST - 1) / MAX_ITEMS_PER_REQUEST
