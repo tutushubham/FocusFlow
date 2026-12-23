@@ -23,7 +23,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.core.app.ActivityOptionsCompat
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
 import androidx.lifecycle.SavedStateHandle
 import com.tutushubham.keeportoss.core.decisions.Decision
 import com.tutushubham.keeportoss.core.decisions.ProgressStore
@@ -34,8 +36,10 @@ import io.github.tutushubham.safety.Safety
 import io.github.tutushubham.testing.FakeMediaRemover
 import io.github.tutushubham.testing.FakeMediaSource
 import io.github.tutushubham.testing.testMediaItem
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
@@ -61,8 +65,19 @@ class ReviewScreenTest {
     private val items = (1L..3L).map { testMediaItem(it) }
     private val media = FakeMediaSource(mapOf("Camera" to items))
     private val remover = FakeMediaRemover(app, media)
+
+    /** Set to hold the next write until it completes. */
+    private var hold: CompletableDeferred<Unit>? = null
     private val progress by lazy {
-        ProgressStore(PreferenceDataStoreFactory.create { File(folder.root, "deck.preferences_pb") })
+        val disk = PreferenceDataStoreFactory.create { File(folder.root, "deck.preferences_pb") }
+        ProgressStore(
+            object : DataStore<Preferences> by disk {
+                override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
+                    hold?.await()
+                    return disk.updateData(transform)
+                }
+            },
+        )
     }
     private val safety by lazy { Safety(ProtectedList { false }, HistoryStore(app)) }
     private val model by lazy {
@@ -288,5 +303,20 @@ class ReviewScreenTest {
 
         assertEquals(1, launches)
         assertEquals(setOf(3L), ids())
+    }
+
+    @Test
+    fun aSaveStillRunningForAGoneItemDoesNotUndoTheWaiting() {
+        show()
+        hold = CompletableDeferred()
+        media.library.value = mapOf("Camera" to listOf(items[1], items[2]))
+        rule.waitForIdle()
+
+        askToTrash(2)
+        hold!!.complete(Unit)
+        await { open.gone == 0 && open.cells.size == 1 }
+
+        assertEquals(true, open.waiting)
+        assertNotNull(open.request)
     }
 }

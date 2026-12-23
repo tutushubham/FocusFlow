@@ -26,8 +26,8 @@
     <string name="review_video_toss">Video, marked to toss</string>
     <string name="review_video_keep">Video, keeping</string>
     <plurals name="review_subtitle">
-        <item quantity="one">%1$,d to toss · %2$s</item>
-        <item quantity="other">%1$,d to toss · %2$s</item>
+        <item quantity="one">%1$,d item to toss · %2$s</item>
+        <item quantity="other">%1$,d items to toss · %2$s</item>
     </plurals>
     <plurals name="review_delete_summary">
         <item quantity="one">Delete %1$,d item permanently? This frees about %2$s and can\'t be undone.</item>

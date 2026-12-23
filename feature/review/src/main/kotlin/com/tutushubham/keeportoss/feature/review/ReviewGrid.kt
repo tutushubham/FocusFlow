@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
@@ -49,6 +50,7 @@ internal fun ReviewGrid(
     enabled: Boolean,
     onToggle: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    header: @Composable () -> Unit = {},
 ) {
     var previewing by rememberSaveable { mutableStateOf<Long?>(null) }
     BoxWithConstraints(modifier) {
@@ -59,6 +61,7 @@ internal fun ReviewGrid(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            item(span = { GridItemSpan(maxLineSpan) }) { header() }
             items(cells, key = { it.item.id }) { cell ->
                 val video = cell.item.type == MediaType.Video
                 val label =

@@ -116,11 +116,12 @@ class ReviewViewModel
 
         private suspend fun show(newItems: List<MediaItem>) {
             val present = newItems.mapTo(HashSet()) { it.id }
+            forgetGone(present, waiting = (mutable.value as? ReviewState.Open)?.waiting == true)
+            // Read after the save above, not before it: a removal may have been tapped meanwhile.
             val open = mutable.value as? ReviewState.Open
             // While the dialog is up, what disappears is being removed by it; the report covers that.
             val gone = if (open == null || open.waiting) 0 else open.cells.count { it.item.id !in present }
             items = newItems
-            forgetGone(present, waiting = open?.waiting == true)
             listed = listed + newItems.map { it.id }.filter { decisions[it] == Decision.Toss }
             mutable.value = (open ?: ReviewState.Open(emptyList())).copy(cells = cells(), gone = (open?.gone ?: 0) + gone)
         }
@@ -138,7 +139,19 @@ class ReviewViewModel
             val stale = decisions.filter { it.value == Decision.Toss && it.key !in present }.keys
             if (stale.isEmpty()) return
             decisions = decisions - stale
-            progress.save(albumId, version, decisions)
+            saveQuietly()
+        }
+
+        /** For forgetting gone items: a failed write must neither hide a report nor stop following the album. */
+        private suspend fun saveQuietly() {
+            try {
+                progress.save(albumId, version, decisions)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (
+                @Suppress("TooGenericExceptionCaught") _: Exception,
+            ) {
+            }
         }
 
         private fun cells(): List<Cell> = items.filter { it.id in listed }.map { Cell(it, decisions[it.id] == Decision.Toss) }
@@ -206,14 +219,7 @@ class ReviewViewModel
                     bytes = outcome.removedBytes,
                 )
             // A failed save must not hide what was removed: at worst a restored photo is still marked.
-            try {
-                progress.save(albumId, version, decisions)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (
-                @Suppress("TooGenericExceptionCaught") _: Exception,
-            ) {
-            }
+            saveQuietly()
             update { it.copy(cells = cells(), report = report) }
         }
 

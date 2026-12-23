@@ -171,11 +171,15 @@ private fun OpenReview(
 ) {
     val count = state.ticked.size
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.padding(horizontal = 16.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
-            state.report?.let { Outcome(it) }
-            if (state.gone > 0) Text(pluralStringResource(R.plurals.review_gone, state.gone, state.gone))
+        // Scrolls with the grid, so large text never squeezes the grid away.
+        val header: @Composable () -> Unit = {
+            Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                state.report?.let { Outcome(it) }
+                if (state.gone > 0) Text(pluralStringResource(R.plurals.review_gone, state.gone, state.gone))
+            }
         }
         if (state.cells.isEmpty()) {
+            Box(Modifier.padding(horizontal = 16.dp)) { header() }
             EmptyState(
                 title = stringResource(R.string.review_empty_title),
                 reason = stringResource(R.string.review_empty_reason),
@@ -183,12 +187,22 @@ private fun OpenReview(
             )
             return@Column
         }
-        Text(
-            stringResource(R.string.review_trash_note),
-            Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.bodySmall,
+        ReviewGrid(
+            state.cells,
+            enabled = !state.waiting,
+            onToggle = onToggle,
+            modifier = Modifier.weight(1f),
+            header = {
+                Column {
+                    header()
+                    Text(
+                        stringResource(R.string.review_trash_note),
+                        Modifier.padding(vertical = 4.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            },
         )
-        ReviewGrid(state.cells, enabled = !state.waiting, onToggle = onToggle, modifier = Modifier.weight(1f))
         Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (state.waiting) {
                 CircularProgressIndicator()

@@ -73,7 +73,7 @@ Back: Deck, Review and Settings go back one step; Result goes to Albums; Albums 
 
 ## Screen: Review (G5)
 **Purpose:** the last look before anything leaves the phone.
-**Layout:** top bar "Review", subtitle "38 photos to toss · 412 MB". Grid of `MediaThumb` (3 columns compact, up to 6 expanded), every cell with a check badge; tap puts it back to keep; long-press previews full size. Bottom bar: "Move 38 to trash" (primary); "Delete permanently" only in the overflow menu.
+**Layout:** top bar "Review", subtitle "38 items to toss · 412 MB". Grid of `MediaThumb` (3 columns compact, up to 6 expanded), every cell with a check badge; tap puts it back to keep; long-press previews full size. Bottom bar: "Move 38 to trash" (primary); "Delete permanently" only in the overflow menu.
 **Wording:** under the header "Trashed photos stay on your phone for about 30 days before they free space." Permanent delete uses `ConfirmSheet`: "Delete 38 photos permanently? This frees about 412 MB and can't be undone." with "Delete permanently" and "Cancel".
 **States:**
 - All put back: primary reads "Nothing selected", disabled; "Back to deck".
