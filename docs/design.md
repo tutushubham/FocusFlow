@@ -58,13 +58,13 @@ Back: Deck, Review and Settings go back one step; Result goes to Albums; Albums 
 **Purpose:** decide one photo or video at a time.
 **Layout:** top bar: back, album name, "42 of 1,204". Centre: the current item filling the space, the next peeking beneath. Bottom row: Toss (bin, "Toss"), Undo (icon and "Undo", always visible), Keep (check, "Keep"); below, the count "7 marked to toss", which becomes the "Review" button with the review screen. Wide and short: buttons at the sides. A side panel on expanded widths arrives with the review screen.
 **Gesture:** swipe left toss, right keep; a tinted edge plus the word "Toss" or "Keep" appears while dragging; release past 40 percent of the width commits, otherwise springs back. Buttons do the same with the same animation, so swipe is never the only way. Vertical drags do nothing.
-**Wording:** counter "42 of 1,204"; a tossed item shows "Marked to toss"; nothing here says "deleted".
+**Wording:** counter "42 of 1,204"; the last decision shows as "Tossed. 41 left"; nothing here says "deleted".
 **States:**
 - Loading item: a spinner on the card, never a blank card.
-- Video: poster frame with a play badge; tap plays inline with controls; swiping pauses it; no autoplay.
+- Video: poster frame with a play badge; tap plays inline with pause and resume; swiping stops it; no autoplay.
 - Item gone (removed by another app): skipped with the notice "1 photo is gone and was skipped".
 - Undo: reverses the last decision of this session and returns that item; disabled at the start.
-- End of album: summary card "All 1,204 reviewed. 38 marked to toss." with "Review" and "Back to albums"; at zero marked: "Nothing marked to toss." and "Back to albums" only.
+- End of album: summary card "All 1,204 reviewed. 38 marked to toss." with "Review" and "Back to albums"; at zero marked: "Nothing marked to toss." and "Back to albums". "Undo" stays while there is something to undo.
 - Resume: reopening continues at the first undecided item, label "Continuing where you left off" for 3 seconds.
 - Process death: position and marks restored from storage.
 - Unreadable item: card "Can't open this photo"; Keep and Toss still work.

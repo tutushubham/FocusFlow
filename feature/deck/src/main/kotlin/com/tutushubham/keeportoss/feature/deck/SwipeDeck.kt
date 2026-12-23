@@ -1,8 +1,7 @@
 package com.tutushubham.keeportoss.feature.deck
 
-import android.view.View
-import android.widget.MediaController
-import android.widget.VideoView
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.BorderStroke
@@ -13,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -52,7 +52,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import com.tutushubham.keeportoss.core.decisions.Decision
 import com.tutushubham.keeportoss.core.ui.Thumbnail
 import com.tutushubham.keeportoss.core.ui.rememberThumbnail
@@ -104,28 +103,48 @@ internal fun SwipeDeck(
     }
 
     fun settle() {
+        // A button pressed mid-drag already owns the card.
+        if (leaving) return
         settling = scope.launch { animate(offset, 0f) { value, _ -> offset = value } }
     }
 
     val toss: @Composable (Modifier) -> Unit = {
         val label = stringResource(R.string.deck_toss_label)
-        OutlinedButton(onClick = { commit(Decision.Toss) }, modifier = it.semantics { contentDescription = label }) {
-            Icon(painterResource(R.drawable.ic_bin), contentDescription = null)
-            Text(stringResource(R.string.deck_toss))
+        OutlinedButton(
+            onClick = { commit(Decision.Toss) },
+            contentPadding = ButtonPadding,
+            modifier =
+                it.semantics {
+                    contentDescription =
+                        label
+                },
+        ) {
+            ButtonBody(R.drawable.ic_bin, R.string.deck_toss)
         }
     }
     val undo: @Composable (Modifier) -> Unit = {
         val label = stringResource(R.string.deck_undo_label)
-        FilledTonalButton(onClick = onUndo, enabled = canUndo && !leaving, modifier = it.semantics { contentDescription = label }) {
-            Icon(painterResource(R.drawable.ic_undo), contentDescription = null)
-            Text(stringResource(R.string.deck_undo))
+        FilledTonalButton(
+            onClick = onUndo,
+            contentPadding = ButtonPadding,
+            enabled = canUndo && !leaving,
+            modifier =
+                it.semantics {
+                    contentDescription =
+                        label
+                },
+        ) {
+            ButtonBody(R.drawable.ic_undo, R.string.deck_undo)
         }
     }
     val keep: @Composable (Modifier) -> Unit = {
         val label = stringResource(R.string.deck_keep_label)
-        Button(onClick = { commit(Decision.Keep) }, modifier = it.semantics { contentDescription = label }) {
-            Icon(painterResource(R.drawable.ic_check), contentDescription = null)
-            Text(stringResource(R.string.deck_keep))
+        Button(
+            onClick = { commit(Decision.Keep) },
+            contentPadding = ButtonPadding,
+            modifier = it.semantics { contentDescription = label },
+        ) {
+            ButtonBody(R.drawable.ic_check, R.string.deck_keep)
         }
     }
     val card: @Composable (Modifier) -> Unit = { cardModifier ->
@@ -144,10 +163,17 @@ internal fun SwipeDeck(
                         modifier =
                             if (!top) {
                                 // Out of TalkBack's way until it is the card being decided.
-                                Modifier.fillMaxSize().padding(8.dp).clearAndSetSemantics {}
+                                Modifier
+                                    .fillMaxSize()
+                                    .padding(bottom = PEEK)
+                                    .graphicsLayer {
+                                        scaleX = NEXT_SCALE
+                                        translationY = PEEK.toPx()
+                                    }.clearAndSetSemantics {}
                             } else {
                                 Modifier
                                     .fillMaxSize()
+                                    .padding(bottom = PEEK)
                                     .testTag(CARD_TAG)
                                     .graphicsLayer {
                                         translationX = offset
@@ -208,8 +234,8 @@ internal fun SwipeDeck(
                 toss(Modifier)
                 card(Modifier.weight(1f))
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    keep(Modifier)
                     undo(Modifier)
+                    keep(Modifier)
                 }
             }
         } else {
@@ -222,6 +248,17 @@ internal fun SwipeDeck(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ButtonBody(
+    @DrawableRes icon: Int,
+    @StringRes label: Int,
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(painterResource(icon), contentDescription = null)
+        Text(stringResource(label), maxLines = 1)
     }
 }
 
@@ -254,30 +291,7 @@ private fun Picture(
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         // Swiping stops the video: the player leaves and the poster comes back.
         if (video && playing && playable) {
-            AndroidView(
-                factory = { context ->
-                    VideoView(context).apply {
-                        val controls = MediaController(context)
-                        controls.setAnchorView(this)
-                        setMediaController(controls)
-                        addOnAttachStateChangeListener(
-                            object : View.OnAttachStateChangeListener {
-                                override fun onViewAttachedToWindow(view: View) = Unit
-
-                                override fun onViewDetachedFromWindow(view: View) = controls.hide()
-                            },
-                        )
-                        setVideoURI(item.uri)
-                        setOnPreparedListener { start() }
-                        setOnErrorListener { _, _, _ ->
-                            playing = false
-                            true
-                        }
-                    }
-                },
-                onRelease = { it.stopPlayback() },
-                modifier = Modifier.fillMaxSize(),
-            )
+            VideoPlayer(item.uri, onEnd = { playing = false })
             return@BoxWithConstraints
         }
         val description = stringResource(if (video) R.string.deck_video else R.string.deck_photo)
@@ -316,6 +330,9 @@ private fun Picture(
 }
 
 internal const val CARD_TAG = "deck_card"
+private val ButtonPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+private val PEEK = 12.dp
+private const val NEXT_SCALE = 0.94f
 private const val COMMIT = 0.4f
 private const val HINT = 0.05f
 private const val TILT = 8f
