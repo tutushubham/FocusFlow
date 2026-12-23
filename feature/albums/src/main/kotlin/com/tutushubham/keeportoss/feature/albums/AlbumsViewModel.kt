@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.tutushubham.keeportoss.core.decisions.ProgressStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.tutushubham.media.Album
+import io.github.tutushubham.media.MediaAccess
 import io.github.tutushubham.media.MediaSource
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -65,16 +66,19 @@ class AlbumsViewModel
         /** Retry after a failure, or a new photo selection that left the access the same. */
         fun reload() = read.update { it.copy(attempt = it.attempt + 1) }
 
-        /** Only decisions on items still there count: "All reviewed" must never cover one that was not seen. */
-        private suspend fun reviewed(
-            albums: List<Album>,
-            decided: Map<String, Set<Long>>,
-        ): Map<String, Int> =
-            albums
-                .filter { !decided[it.id].isNullOrEmpty() }
-                .associate { album ->
-                    val ids = decided.getValue(album.id)
-                    album.id to media.items(album.id).first().count { it.id in ids }
+        /**
+         * Only decisions on items still there count: "All reviewed" must never cover one that was not seen. Every
+         * album with decisions is read, listed or not: one whose items were all trashed is no longer listed.
+         */
+        private suspend fun reviewed(decided: Map<String, Set<Long>>): Map<String, Int> =
+            decided
+                .filterValues { it.isNotEmpty() }
+                .mapValues { (albumId, ids) ->
+                    val present = media.items(albumId).first().mapTo(HashSet()) { it.id }
+                    if (media.access() == MediaAccess.Full && !present.containsAll(ids)) {
+                        progress.forgetMissing(albumId, media.version(), present)
+                    }
+                    ids.count { it in present }
                 }
 
         private fun albums(): Flow<AlbumsState> =
@@ -82,7 +86,7 @@ class AlbumsViewModel
                 .albums()
                 .combine(flow { emitAll(progress.decided(media.version())) }, ::Pair)
                 .mapLatest { (albums, decided) ->
-                    AlbumsState.Loaded(albums, reviewed(albums, decided)) as AlbumsState
+                    AlbumsState.Loaded(albums, reviewed(decided)) as AlbumsState
                 }
                 // Only after a failure: a re-read over a list keeps the list on screen.
                 .onStart {

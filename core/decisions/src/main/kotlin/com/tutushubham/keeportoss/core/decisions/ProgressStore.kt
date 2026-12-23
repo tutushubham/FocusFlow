@@ -28,9 +28,23 @@ class ProgressStore(
         version: String,
         decisions: Map<Long, Decision>,
     ) {
+        store.edit { it[key(albumId)] = encode(version, decisions) }
+    }
+
+    /**
+     * Drops the toss marks on items that are no longer in the album, so one restored from the trash later is not
+     * marked again. Only for a caller that can see every photo and video: otherwise missing may mean not selected.
+     */
+    suspend fun forgetMissing(
+        albumId: String,
+        version: String,
+        present: Set<Long>,
+    ) {
+        // Read and written in one edit, so a decision saved meanwhile by another screen is never overwritten.
         store.edit { preferences ->
-            val body = decisions.entries.joinToString(",") { "${it.key}:${it.value.name.first()}" }
-            preferences[key(albumId)] = "$version\n$body"
+            val stored = decode(preferences[key(albumId)], version)
+            val kept = stored.filterNot { it.value == Decision.Toss && it.key !in present }
+            if (kept.size != stored.size) preferences[key(albumId)] = encode(version, kept)
         }
     }
 
@@ -47,6 +61,11 @@ class ProgressStore(
                 .filter { it.key.name.startsWith(PREFIX) }
                 .associate { it.key.name.removePrefix(PREFIX) to decode(it.value as? String, version).keys }
         }
+
+    private fun encode(
+        version: String,
+        decisions: Map<Long, Decision>,
+    ) = version + "\n" + decisions.entries.joinToString(",") { "${it.key}:${it.value.name.first()}" }
 
     private fun key(albumId: String) = stringPreferencesKey(PREFIX + albumId)
 

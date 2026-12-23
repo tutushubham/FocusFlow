@@ -72,13 +72,25 @@ class DeckViewModel
                         // Without access the gallery reads as empty, which would look like a finished album.
                         check(media.access() != MediaAccess.None)
                         version = media.version()
-                        val stored = progress.load(albumId, version)
+                        var stored = progress.load(albumId, version)
                         media
                             .items(albumId)
                             .catch { mutable.value = DeckState.Failed }
                             .collect { items ->
                                 // MediaStore was rebuilt: the ids in hand may name other files now.
-                                if (media.version() != version) load() else lock.withLock { show(items, stored) }
+                                if (media.version() != version) {
+                                    load()
+                                } else {
+                                    lock.withLock {
+                                        // Marks on items that left while the app was away are stale: see forgetMissing.
+                                        if (mutable.value !is DeckState.Open && media.access() == MediaAccess.Full) {
+                                            val present = items.mapTo(HashSet()) { it.id }
+                                            progress.forgetMissing(albumId, version, present)
+                                            stored = progress.load(albumId, version)
+                                        }
+                                        show(items, stored)
+                                    }
+                                }
                             }
                     }
                 }
