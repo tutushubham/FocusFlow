@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,18 +36,23 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tutushubham.keeportoss.core.decisions.Decision
 import io.github.tutushubham.designsystem.EmptyState
 import kotlinx.coroutines.delay
+import com.tutushubham.keeportoss.core.ui.R as UiR
 
 @Composable
 fun DeckScreen(
     onBack: () -> Unit,
+    onReview: () -> Unit,
     viewModel: DeckViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    DeckContent(viewModel.title, state, onBack, viewModel::load, viewModel::decide, viewModel::undo)
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    DeckContent(viewModel.title, state, onBack, onReview, viewModel::load, viewModel::decide, viewModel::undo)
 }
 
 @Composable
@@ -54,6 +60,7 @@ internal fun DeckContent(
     title: String,
     state: DeckState,
     onBack: () -> Unit,
+    onReview: () -> Unit,
     onRetry: () -> Unit,
     onDecide: (Long, Decision) -> Unit,
     onUndo: () -> Unit,
@@ -78,7 +85,7 @@ internal fun DeckContent(
                 }
 
                 is DeckState.Open -> {
-                    OpenDeck(state, onBack, onDecide, onUndo)
+                    OpenDeck(state, onBack, onReview, onDecide, onUndo)
                 }
             }
         }
@@ -93,7 +100,7 @@ private fun TopBar(
 ) {
     Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) {
-            Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.deck_back))
+            Icon(painterResource(UiR.drawable.ic_back), contentDescription = stringResource(R.string.deck_back))
         }
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1)
         val total = open?.deck?.items?.size ?: 0
@@ -108,6 +115,7 @@ private fun TopBar(
 private fun OpenDeck(
     state: DeckState.Open,
     onBack: () -> Unit,
+    onReview: () -> Unit,
     onDecide: (Long, Decision) -> Unit,
     onUndo: () -> Unit,
 ) {
@@ -130,7 +138,7 @@ private fun OpenDeck(
         }
         Announcement(state)
         if (current == null) {
-            Summary(state, onBack, onUndo)
+            Summary(state, onBack, onReview, onUndo)
         } else {
             SwipeDeck(
                 current = current,
@@ -140,11 +148,9 @@ private fun OpenDeck(
                 onUndo = onUndo,
                 modifier = Modifier.weight(1f),
             )
-            Text(
-                pluralStringResource(R.plurals.deck_marked, deck.marked.size, deck.marked.size),
-                Modifier.padding(vertical = 8.dp),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            TextButton(onClick = onReview, enabled = deck.marked.isNotEmpty()) {
+                Text(stringResource(R.string.deck_review, deck.marked.size))
+            }
         }
     }
 }
@@ -167,6 +173,7 @@ private fun Announcement(state: DeckState.Open) {
 private fun Summary(
     state: DeckState.Open,
     onBack: () -> Unit,
+    onReview: () -> Unit,
     onUndo: () -> Unit,
 ) {
     val total = state.deck.items.size
@@ -187,6 +194,7 @@ private fun Summary(
         action = {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (state.deck.canUndo) OutlinedButton(onClick = onUndo) { Text(stringResource(R.string.deck_undo)) }
+                if (marked > 0) Button(onClick = onReview) { Text(stringResource(R.string.deck_review_short)) }
                 FilledTonalButton(onClick = onBack) { Text(stringResource(R.string.deck_back_to_albums)) }
             }
         },

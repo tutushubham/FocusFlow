@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="deck_back">Back</string>
+    <string name="deck_review">Review (%1$,d to toss)</string>
+    <string name="deck_review_short">Review</string>
     <string name="deck_counter">%1$,d of %2$,d</string>
     <string name="deck_loading">Loading photos</string>
     <string name="deck_error_title">Something went wrong</string>

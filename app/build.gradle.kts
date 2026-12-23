@@ -62,11 +62,13 @@ dependencies {
     implementation(project(":feature:albums"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:deck"))
+    implementation(project(":feature:review"))
     implementation(project(":core:decisions"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.factory.media)
+    implementation(libs.factory.safety)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
 

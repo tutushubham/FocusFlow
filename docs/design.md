@@ -56,7 +56,7 @@ Back: Deck, Review and Settings go back one step; Result goes to Albums; Albums 
 
 ## Screen: Deck (G3, G4)
 **Purpose:** decide one photo or video at a time.
-**Layout:** top bar: back, album name, "42 of 1,204". Centre: the current item filling the space, the next peeking beneath. Bottom row: Toss (bin, "Toss"), Undo (icon and "Undo", always visible), Keep (check, "Keep"); below, the count "7 marked to toss", which becomes the "Review" button with the review screen. Wide and short: buttons at the sides. A side panel on expanded widths arrives with the review screen.
+**Layout:** top bar: back, album name, "42 of 1,204". Centre: the current item filling the space, the next peeking beneath. Bottom row: Toss (bin, "Toss"), Undo (icon and "Undo", always visible), Keep (check, "Keep"); below, text button "Review (7 to toss)", disabled at zero. Wide and short: buttons at the sides.
 **Gesture:** swipe left toss, right keep; a tinted edge plus the word "Toss" or "Keep" appears while dragging; release past 40 percent of the width commits, otherwise springs back. Buttons do the same with the same animation, so swipe is never the only way. Vertical drags do nothing.
 **Wording:** counter "42 of 1,204"; the last decision shows as "Tossed. 41 left"; nothing here says "deleted".
 **States:**
@@ -73,7 +73,7 @@ Back: Deck, Review and Settings go back one step; Result goes to Albums; Albums 
 
 ## Screen: Review (G5)
 **Purpose:** the last look before anything leaves the phone.
-**Layout:** top bar "Review", subtitle "38 photos to toss · 412 MB". Grid of `MediaThumb` (3 columns compact, up to 6 expanded), every cell with a check badge; tap puts it back to keep; long-press previews full size. Bottom bar: "Move 38 to trash" (primary); "Delete permanently" only in the overflow menu.
+**Layout:** top bar "Review", subtitle "38 items to toss · 412 MB". Grid of `MediaThumb` (3 columns compact, up to 6 expanded), every cell with a check badge; tap puts it back to keep; long-press previews full size. Bottom bar: "Move 38 to trash" (primary); "Delete permanently" only in the overflow menu.
 **Wording:** under the header "Trashed photos stay on your phone for about 30 days before they free space." Permanent delete uses `ConfirmSheet`: "Delete 38 photos permanently? This frees about 412 MB and can't be undone." with "Delete permanently" and "Cancel".
 **States:**
 - All put back: primary reads "Nothing selected", disabled; "Back to deck".
@@ -83,7 +83,6 @@ Back: Deck, Review and Settings go back one step; Result goes to Albums; Albums 
 - Waiting on the system dialog: screen inert, progress and "Waiting for confirmation".
 - Cancelled in the system dialog: back here, set unchanged, message "Nothing was removed."
 **Accessibility:** a cell reads "Photo, marked to toss, double tap to keep it"; counts update in a live region; the permanent action is two steps away and has no colour-only cue.
-**Events:** `review_opened(count, bytes)`, `review_untick`, `review_confirmed(kind)`, `review_cancelled`.
 **Acceptance:** the set sent to the system request equals the ticked set; cancel leaves everything and the marks; permanent delete is never the default or the primary.
 
 ## Screen: Result (G6)

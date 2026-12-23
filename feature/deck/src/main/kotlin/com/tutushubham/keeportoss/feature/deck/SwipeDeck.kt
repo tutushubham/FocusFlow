@@ -61,6 +61,7 @@ import io.github.tutushubham.media.MediaType
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import com.tutushubham.keeportoss.core.ui.R as UiR
 
 /**
  * The card with the one underneath, and the three buttons. Swipe left is toss, right is keep, and every swipe
@@ -144,7 +145,7 @@ internal fun SwipeDeck(
             contentPadding = ButtonPadding,
             modifier = it.semantics { contentDescription = label },
         ) {
-            ButtonBody(R.drawable.ic_check, R.string.deck_keep)
+            ButtonBody(UiR.drawable.ic_check, R.string.deck_keep)
         }
     }
     val card: @Composable (Modifier) -> Unit = { cardModifier ->

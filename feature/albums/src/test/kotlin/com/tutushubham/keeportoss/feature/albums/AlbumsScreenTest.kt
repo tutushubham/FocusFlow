@@ -333,4 +333,15 @@ class AlbumsScreenTest {
 
         rule.onNodeWithText("Not started").assertIsDisplayed()
     }
+
+    @Test
+    fun marksOnAnAlbumThatWasTrashedWholeAreForgotten() {
+        media.library.value = mapOf("Camera" to listOf(testMediaItem(3)))
+        runBlocking { progress.save("Gone", "1", mapOf(1L to Decision.Toss, 2L to Decision.Keep)) }
+
+        showWithAccess()
+        rule.waitUntil(5_000) { runBlocking { progress.load("Gone", "1") }.size == 1 }
+
+        assertEquals(mapOf(2L to Decision.Keep), runBlocking { progress.load("Gone", "1") })
+    }
 }
