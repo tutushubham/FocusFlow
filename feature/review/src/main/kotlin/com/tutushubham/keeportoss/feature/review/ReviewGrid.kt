@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -51,11 +53,13 @@ internal fun ReviewGrid(
     onToggle: (Long) -> Unit,
     modifier: Modifier = Modifier,
     header: @Composable () -> Unit = {},
+    state: LazyGridState = rememberLazyGridState(),
 ) {
     var previewing by rememberSaveable { mutableStateOf<Long?>(null) }
     BoxWithConstraints(modifier) {
         val columns = (maxWidth / 120.dp).toInt().coerceIn(3, 6)
         LazyVerticalGrid(
+            state = state,
             columns = GridCells.Fixed(columns),
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),

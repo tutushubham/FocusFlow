@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -178,6 +179,11 @@ private fun OpenReview(
                 if (state.gone > 0) Text(pluralStringResource(R.plurals.review_gone, state.gone, state.gone))
             }
         }
+        // The result of a removal is in the header: bring it into view, wherever the grid was scrolled to.
+        val grid = rememberLazyGridState()
+        LaunchedEffect(state.report, state.gone) {
+            if (state.report != null || state.gone > 0) grid.scrollToItem(0)
+        }
         if (state.cells.isEmpty()) {
             Box(Modifier.padding(horizontal = 16.dp)) { header() }
             EmptyState(
@@ -192,6 +198,7 @@ private fun OpenReview(
             enabled = !state.waiting,
             onToggle = onToggle,
             modifier = Modifier.weight(1f),
+            state = grid,
             header = {
                 Column {
                     header()

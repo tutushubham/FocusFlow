@@ -15,6 +15,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.core.app.ActivityOptionsCompat
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -313,10 +315,27 @@ class ReviewScreenTest {
         rule.waitForIdle()
 
         askToTrash(2)
+        // The vanished item is still listed: the save is what is holding the update back.
+        assertEquals(2, open.cells.size)
         hold!!.complete(Unit)
         await { open.gone == 0 && open.cells.size == 1 }
 
         assertEquals(true, open.waiting)
         assertNotNull(open.request)
+    }
+
+    @Test
+    fun theOutcomeIsBroughtIntoViewAfterScrollingDown() {
+        val many = (1L..60L).map { testMediaItem(it) }
+        media.library.value = mapOf("Camera" to many)
+        runBlocking { progress.save("Camera", media.version(), many.associate { it.id to Decision.Toss }) }
+        show()
+        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(60)
+
+        askToTrash(60)
+        model.answered(false)
+        await { open.report != null }
+
+        rule.onNodeWithText("Nothing was removed.").assertIsDisplayed()
     }
 }
