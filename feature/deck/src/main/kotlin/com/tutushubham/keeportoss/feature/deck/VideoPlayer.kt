@@ -1,6 +1,8 @@
 package com.tutushubham.keeportoss.feature.deck
 
 import android.graphics.SurfaceTexture
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.net.Uri
 import android.view.Surface
@@ -44,8 +46,31 @@ internal fun VideoPlayer(
     val end by rememberUpdatedState(onEnd)
     val player = remember(uri) { MediaPlayer() }
     var paused by remember(uri) { mutableStateOf(false) }
+    var prepared by remember(uri) { mutableStateOf(false) }
     var ratio by remember(uri) { mutableFloatStateOf(0f) }
-    DisposableEffect(player) { onDispose { player.release() } }
+    var surface by remember(uri) { mutableStateOf<Surface?>(null) }
+
+    fun pause() {
+        paused = true
+        if (prepared) runCatching { player.pause() }
+    }
+    val audio = remember(context) { context.getSystemService(AudioManager::class.java) }
+    val focus =
+        remember(uri) {
+            AudioFocusRequest
+                .Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                .setOnAudioFocusChangeListener { if (it < 0) pause() }
+                .build()
+        }
+    DisposableEffect(player) {
+        // Other audio stops while the video plays, and comes back afterwards.
+        audio.requestAudioFocus(focus)
+        onDispose {
+            audio.abandonAudioFocusRequest(focus)
+            player.release()
+            surface?.release()
+        }
+    }
     // The surface outlives a stop, so without this the video plays on behind the home screen.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { end() }
 
@@ -62,11 +87,13 @@ internal fun VideoPlayer(
                             ) {
                                 // A file that is gone or cannot be played falls back to the poster.
                                 runCatching {
-                                    player.setSurface(Surface(texture))
+                                    surface = Surface(texture).also { player.setSurface(it) }
                                     player.setDataSource(context, uri)
                                     player.setOnPreparedListener {
                                         if (it.videoHeight > 0) ratio = it.videoWidth.toFloat() / it.videoHeight
-                                        it.start()
+                                        prepared = true
+                                        // Pause may have been pressed while it was still loading.
+                                        if (!paused) it.start()
                                     }
                                     player.setOnCompletionListener { end() }
                                     player.setOnErrorListener { _, _, _ ->
@@ -92,11 +119,18 @@ internal fun VideoPlayer(
                         }
                 }
             },
+            update = { it.keepScreenOn = !paused },
             modifier = if (ratio > 0f) Modifier.aspectRatio(ratio) else Modifier.fillMaxSize(),
         )
         IconButton(
             onClick = {
-                runCatching { if (paused) player.start() else player.pause() }.onSuccess { paused = !paused }
+                if (paused) {
+                    audio.requestAudioFocus(focus)
+                    paused = false
+                    if (prepared) runCatching { player.start() }
+                } else {
+                    pause()
+                }
             },
             modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
         ) {

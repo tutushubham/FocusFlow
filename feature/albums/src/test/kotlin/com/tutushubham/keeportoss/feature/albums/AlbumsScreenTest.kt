@@ -25,6 +25,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.tutushubham.keeportoss.core.decisions.Decision
 import com.tutushubham.keeportoss.core.decisions.ProgressStore
 import com.tutushubham.keeportoss.core.ui.AppTheme
+import io.github.tutushubham.media.MediaAccess
 import io.github.tutushubham.media.MediaSource
 import io.github.tutushubham.testing.FakeMediaSource
 import io.github.tutushubham.testing.testMediaItem
@@ -343,5 +344,20 @@ class AlbumsScreenTest {
         rule.waitUntil(5_000) { runBlocking { progress.load("Gone", "1") }.size == 1 }
 
         assertEquals(mapOf(2L to Decision.Keep), runBlocking { progress.load("Gone", "1") })
+    }
+
+    @Test
+    fun marksSurviveWhenOnlySelectedPhotosAreVisible() {
+        media.library.value = mapOf("Camera" to listOf(testMediaItem(3)))
+        val marked = mapOf(1L to Decision.Toss, 3L to Decision.Keep)
+        runBlocking { progress.save("Camera", "1", marked) }
+
+        // Item 1 may only be outside the selection, so it must not be taken for gone.
+        media.currentAccess = MediaAccess.Selected
+        shadowOf(app).grantPermissions(READ_MEDIA_VISUAL_USER_SELECTED)
+        show()
+        awaitLoaded()
+
+        assertEquals(marked, runBlocking { progress.load("Camera", "1") })
     }
 }

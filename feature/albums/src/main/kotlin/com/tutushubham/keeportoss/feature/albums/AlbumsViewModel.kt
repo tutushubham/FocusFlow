@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import java.io.IOException
 import javax.inject.Inject
 
 sealed interface AlbumsState {
@@ -76,7 +77,11 @@ class AlbumsViewModel
                 .mapValues { (albumId, ids) ->
                     val present = media.items(albumId).first().mapTo(HashSet()) { it.id }
                     if (media.access() == MediaAccess.Full && !present.containsAll(ids)) {
-                        progress.forgetMissing(albumId, media.version(), present)
+                        // Tidying only: failing to write it must not replace the list with an error.
+                        try {
+                            progress.forgetMissing(albumId, media.version(), present)
+                        } catch (_: IOException) {
+                        }
                     }
                     ids.count { it in present }
                 }

@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.IOException
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -85,7 +86,11 @@ class DeckViewModel
                                         // Marks on items that left while the app was away are stale: see forgetMissing.
                                         if (mutable.value !is DeckState.Open && media.access() == MediaAccess.Full) {
                                             val present = items.mapTo(HashSet()) { it.id }
-                                            progress.forgetMissing(albumId, version, present)
+                                            // Tidying only: failing to write it must not replace the deck with an error.
+                                            try {
+                                                progress.forgetMissing(albumId, version, present)
+                                            } catch (_: IOException) {
+                                            }
                                             stored = progress.load(albumId, version)
                                         }
                                         show(items, stored)
