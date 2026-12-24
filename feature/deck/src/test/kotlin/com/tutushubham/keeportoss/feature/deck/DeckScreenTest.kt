@@ -171,4 +171,14 @@ class DeckScreenTest {
         rule.onNodeWithText("Something went wrong").assertIsDisplayed()
         assertEquals(listOf(Decision.Keep), stored().values.toList())
     }
+
+    @Test
+    fun aFailedTidyingOfOldMarksStillOpensTheDeck() {
+        runBlocking { progress.save("Camera", media.version(), mapOf(99L to Decision.Toss)) }
+        failWrites = true
+
+        show()
+
+        rule.onNodeWithText("Something went wrong").assertDoesNotExist()
+    }
 }

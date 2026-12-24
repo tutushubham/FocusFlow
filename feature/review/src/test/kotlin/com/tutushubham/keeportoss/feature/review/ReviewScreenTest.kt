@@ -308,6 +308,39 @@ class ReviewScreenTest {
     }
 
     @Test
+    fun cancellingThroughTheRealLauncherRemovesNothing() {
+        var launches = 0
+        val registry =
+            object : ActivityResultRegistry() {
+                override fun <I, O> onLaunch(
+                    requestCode: Int,
+                    contract: ActivityResultContract<I, O>,
+                    input: I,
+                    options: ActivityOptionsCompat?,
+                ) {
+                    launches++
+                    dispatchResult(requestCode, Activity.RESULT_CANCELED, Intent())
+                }
+            }
+        val owner =
+            object : ActivityResultRegistryOwner {
+                override val activityResultRegistry = registry
+            }
+        rule.setContent {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) {
+                ReviewScreen(onBack = {}, viewModel = model)
+            }
+        }
+        await { model.state.value is ReviewState.Open }
+
+        rule.onNodeWithText("Move 2 to trash").performClick()
+        await { open.report != null }
+
+        assertEquals(1, launches)
+        assertEquals(setOf(1L, 2L, 3L), ids())
+    }
+
+    @Test
     fun aSaveStillRunningForAGoneItemDoesNotUndoTheWaiting() {
         show()
         hold = CompletableDeferred()
