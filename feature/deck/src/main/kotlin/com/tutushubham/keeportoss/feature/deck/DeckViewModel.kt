@@ -10,11 +10,15 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.tutushubham.media.MediaAccess
 import io.github.tutushubham.media.MediaItem
 import io.github.tutushubham.media.MediaSource
+import io.github.tutushubham.prefs.Settings
+import io.github.tutushubham.prefs.SettingsRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -31,7 +35,7 @@ sealed interface DeckState {
     data class Open(
         val deck: Deck,
         val items: Map<Long, MediaItem>,
-        /** Opened with earlier decisions. */
+        /** Opened part-way through. */
         val resumed: Boolean,
         /** Items another app removed while this was open. */
         val gone: Int = 0,
@@ -49,12 +53,17 @@ class DeckViewModel
         saved: SavedStateHandle,
         private val media: MediaSource,
         private val progress: ProgressStore,
+        repository: SettingsRepository,
     ) : ViewModel() {
         private val albumId: String = saved["albumId"] ?: ""
         val title: String = saved["title"] ?: ""
 
         private val mutable = MutableStateFlow<DeckState>(DeckState.Loading)
         val state: StateFlow<DeckState> = mutable.asStateFlow()
+
+        /** Still until read, so a user who turned haptics off never feels one. */
+        val settings: StateFlow<Settings> =
+            repository.settings.stateIn(viewModelScope, SharingStarted.Eagerly, Settings(haptics = false))
 
         private val lock = Mutex()
         private var reading: Job? = null
@@ -110,7 +119,8 @@ class DeckViewModel
             val open = mutable.value as? DeckState.Open
             mutable.value =
                 if (open == null) {
-                    DeckState.Open(Deck(ids, stored), byId, resumed = ids.any { it in stored })
+                    val deck = Deck(ids, stored)
+                    DeckState.Open(deck, byId, resumed = deck.reviewed > 0 && deck.current != null)
                 } else {
                     val gone = open.deck.items.count { it !in byId && it !in open.deck.decisions }
                     open.copy(deck = open.deck.withItems(ids), items = byId, gone = gone)
@@ -143,9 +153,12 @@ class DeckViewModel
 
         fun undo() = change(Action.Undone) { it.undo() }
 
+        /** Every choice in this album is forgotten, marks included. Removes nothing. */
+        fun startOver() = change(null) { Deck(it.items, emptyMap()) }
+
         /** Saved first, shown second: the next card never appears over an unsaved decision. */
         private fun change(
-            action: Action,
+            action: Action?,
             edit: (Deck) -> Deck,
         ) {
             viewModelScope.launch {

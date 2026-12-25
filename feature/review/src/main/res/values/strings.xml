@@ -34,8 +34,8 @@
         <item quantity="other">Delete %1$,d items permanently? This frees about %2$s and can\'t be undone.</item>
     </plurals>
     <plurals name="review_trashed">
-        <item quantity="one">%1$,d item moved to trash.</item>
-        <item quantity="other">%1$,d items moved to trash.</item>
+        <item quantity="one">%1$,d item moved to trash. %2$s is freed when the trash is emptied, or after about 30 days.</item>
+        <item quantity="other">%1$,d items moved to trash. %2$s is freed when the trash is emptied, or after about 30 days.</item>
     </plurals>
     <plurals name="review_deleted">
         <item quantity="one">%1$,d item deleted. %2$s freed.</item>

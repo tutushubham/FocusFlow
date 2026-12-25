@@ -48,10 +48,6 @@ class ProgressStore(
         }
     }
 
-    suspend fun clear(albumId: String) {
-        store.edit { it.remove(key(albumId)) }
-    }
-
     /** Decided item ids per album id, for the albums list. Some may be of items that have since gone. */
     fun decided(version: String): Flow<Map<String, Set<Long>>> =
         store.data.map { preferences ->

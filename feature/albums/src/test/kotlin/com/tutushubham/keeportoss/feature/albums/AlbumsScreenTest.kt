@@ -326,6 +326,19 @@ class AlbumsScreenTest {
     }
 
     @Test
+    fun progressIsVoidOnceMediaStoreIsRebuiltWhileTheListIsOpen() {
+        media.library.value = mapOf("Camera" to listOf(testMediaItem(1), testMediaItem(2)))
+        runBlocking { progress.save("Camera", "1", mapOf(1L to Decision.Keep)) }
+        showWithAccess()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("1 of 2 reviewed").fetchSemanticsNodes().isNotEmpty() }
+
+        media.currentVersion = "2"
+        media.library.value = mapOf("Camera" to listOf(testMediaItem(1), testMediaItem(2), testMediaItem(3)))
+
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Not started").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
     fun decisionsOnDeletedItemsDoNotCountAsProgress() {
         media.library.value = mapOf("Camera" to listOf(testMediaItem(3), testMediaItem(4)))
         runBlocking { progress.save("Camera", "1", mapOf(1L to Decision.Keep, 2L to Decision.Toss)) }

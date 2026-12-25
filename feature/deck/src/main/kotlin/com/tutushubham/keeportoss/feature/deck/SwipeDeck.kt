@@ -65,13 +65,15 @@ import com.tutushubham.keeportoss.core.ui.R as UiR
 
 /**
  * The card with the one underneath, and the three buttons. Swipe left is toss, right is keep, and every swipe
- * has a button that does the same. In a wide, short space the buttons sit at the sides.
+ * has a button that does the same. In a wide, short space the buttons sit at the sides. [onCommit] is called when a
+ * card starts to leave, [onDecide] once it has left.
  */
 @Composable
 internal fun SwipeDeck(
     current: MediaItem,
     next: MediaItem?,
     canUndo: Boolean,
+    onCommit: () -> Unit,
     onDecide: (Decision) -> Unit,
     onUndo: () -> Unit,
     modifier: Modifier = Modifier,
@@ -89,6 +91,7 @@ internal fun SwipeDeck(
         if (leaving) return
         leaving = true
         settling?.cancel()
+        onCommit()
         // This card's own callback, taken now: after the animation another card may be on top.
         val decide = onDecide
         scope.launch {
@@ -114,11 +117,7 @@ internal fun SwipeDeck(
         OutlinedButton(
             onClick = { commit(Decision.Toss) },
             contentPadding = ButtonPadding,
-            modifier =
-                it.semantics {
-                    contentDescription =
-                        label
-                },
+            modifier = it.semantics { contentDescription = label },
         ) {
             ButtonBody(R.drawable.ic_bin, R.string.deck_toss)
         }
@@ -129,11 +128,7 @@ internal fun SwipeDeck(
             onClick = onUndo,
             contentPadding = ButtonPadding,
             enabled = canUndo && !leaving,
-            modifier =
-                it.semantics {
-                    contentDescription =
-                        label
-                },
+            modifier = it.semantics { contentDescription = label },
         ) {
             ButtonBody(R.drawable.ic_undo, R.string.deck_undo)
         }

@@ -6,23 +6,12 @@ plugins {
     alias(libs.plugins.ktlint)
 }
 
-android {
-    namespace = "com.tutushubham.keeportoss.feature.deck"
-    compileSdk {
-        version = release(37) { minorApiLevel = 2 }
-    }
-    defaultConfig { minSdk = 33 }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-    buildFeatures { compose = true }
-    testOptions { unitTests { isIncludeAndroidResources = true } }
-}
+android { namespace = "com.tutushubham.keeportoss.feature.deck" }
 
 dependencies {
     implementation(project(":core:ui"))
     implementation(project(":core:decisions"))
+    implementation(libs.factory.haptics)
     implementation(libs.factory.media)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.hilt.android)

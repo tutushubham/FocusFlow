@@ -3,6 +3,7 @@ package com.tutushubham.keeportoss.feature.review
 import android.Manifest.permission.READ_MEDIA_IMAGES
 import android.Manifest.permission.READ_MEDIA_VIDEO
 import android.app.Activity
+import android.app.PendingIntent
 import android.content.Intent
 import android.os.Looper
 import androidx.activity.ComponentActivity
@@ -31,7 +32,10 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.lifecycle.SavedStateHandle
 import com.tutushubham.keeportoss.core.decisions.Decision
 import com.tutushubham.keeportoss.core.decisions.ProgressStore
+import io.github.tutushubham.media.MediaRemover
 import io.github.tutushubham.media.RemovalKind
+import io.github.tutushubham.media.RemovalOutcome
+import io.github.tutushubham.safety.Confirmation
 import io.github.tutushubham.safety.HistoryStore
 import io.github.tutushubham.safety.ProtectedList
 import io.github.tutushubham.safety.Safety
@@ -180,6 +184,26 @@ class ReviewScreenTest {
     }
 
     @Test
+    fun aRemovalThatNeverRanUnlocksTheScreen() {
+        val idle =
+            object : MediaRemover {
+                override suspend fun remove(
+                    safety: Safety,
+                    confirmation: Confirmation,
+                    kind: RemovalKind,
+                    confirm: suspend (PendingIntent) -> Boolean,
+                ): RemovalOutcome? = null
+            }
+        val model = ReviewViewModel(SavedStateHandle(mapOf("albumId" to "Camera")), media, progress, safety, idle)
+        await { model.state.value is ReviewState.Open }
+
+        model.remove(RemovalKind.Trash)
+
+        await { (model.state.value as? ReviewState.Open)?.waiting == false }
+        assertEquals(2, (model.state.value as ReviewState.Open).ticked.size)
+    }
+
+    @Test
     fun aPartialFailureIsReportedAsOne() {
         remover.failing = setOf(items[1].uri)
         show()
@@ -188,7 +212,7 @@ class ReviewScreenTest {
         model.answered(true)
         await { open.report != null }
 
-        rule.onNodeWithText("1 item moved to trash.").assertIsDisplayed()
+        rule.onNodeWithText("1 item moved to trash.", substring = true).assertIsDisplayed()
         rule.onNodeWithText("1 was not removed.").assertIsDisplayed()
         assertEquals(listOf(2L), open.ticked.map { it.id })
     }

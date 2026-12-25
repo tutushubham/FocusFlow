@@ -6,7 +6,7 @@
     <string name="onboarding_albums_title">One album at a time</string>
     <string name="onboarding_albums_body">Pick an album and go through it photo by photo. Stop whenever you like.</string>
     <string name="onboarding_swipe_title">Swipe to decide</string>
-    <string name="onboarding_swipe_body">Left to toss, right to keep. You can always undo.</string>
+    <string name="onboarding_swipe_body">Left to toss, right to keep. Undo takes back your last choice.</string>
     <string name="onboarding_review_title">Nothing goes until you say so</string>
     <string name="onboarding_review_body">You see everything you marked and confirm before anything is removed.</string>
 </resources>
