@@ -301,6 +301,19 @@ class DeckScreenTest {
     }
 
     @Test
+    fun reviewCannotBeOpenedWhileACardIsStillLeaving() {
+        show()
+        tap("Toss")
+        waitFor("2 of 3")
+        rule.mainClock.autoAdvance = false
+
+        tap("Toss")
+        rule.mainClock.advanceTimeByFrame()
+
+        rule.onNodeWithText("Review (1 to toss)").assertIsNotEnabled()
+    }
+
+    @Test
     fun theButtonsStayOnTheirSwipeSideInARightToLeftLanguage() {
         show(LayoutDirection.Rtl)
 

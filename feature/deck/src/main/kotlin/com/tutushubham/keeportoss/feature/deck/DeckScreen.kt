@@ -41,6 +41,7 @@ import com.tutushubham.keeportoss.core.ui.Failed
 import com.tutushubham.keeportoss.core.ui.Loading
 import io.github.tutushubham.designsystem.ConfirmSheet
 import io.github.tutushubham.designsystem.EmptyState
+import io.github.tutushubham.haptics.HapticEvent
 import io.github.tutushubham.haptics.Haptics
 import kotlinx.coroutines.delay
 
@@ -103,6 +104,8 @@ private fun OpenDeck(
         }
     }
     val current = deck.current?.let(state.items::get)
+    // Review would read the decisions without the one still on its way.
+    var leaving by remember(current?.id) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         if (showResumed && current != null) Text(stringResource(R.string.deck_resumed))
         if (state.gone > 0) {
@@ -119,12 +122,15 @@ private fun OpenDeck(
                 current = current,
                 next = deck.next?.let(state.items::get),
                 canUndo = deck.canUndo,
-                haptics = haptics,
+                onCommit = {
+                    leaving = true
+                    haptics.perform(HapticEvent.Confirm)
+                },
                 onDecide = { onDecide(current.id, it) },
                 onUndo = onUndo,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onReview, enabled = deck.marked.isNotEmpty()) {
+            TextButton(onClick = onReview, enabled = deck.marked.isNotEmpty() && !leaving) {
                 Text(stringResource(R.string.deck_review, deck.marked.size))
             }
         }

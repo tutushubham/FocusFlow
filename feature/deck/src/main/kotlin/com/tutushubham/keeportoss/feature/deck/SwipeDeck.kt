@@ -60,8 +60,6 @@ import com.tutushubham.keeportoss.core.decisions.Decision
 import com.tutushubham.keeportoss.core.ui.Thumbnail
 import com.tutushubham.keeportoss.core.ui.rememberThumbnail
 import io.github.tutushubham.designsystem.DsTokens
-import io.github.tutushubham.haptics.HapticEvent
-import io.github.tutushubham.haptics.Haptics
 import io.github.tutushubham.media.MediaItem
 import io.github.tutushubham.media.MediaType
 import kotlinx.coroutines.CoroutineStart
@@ -80,7 +78,7 @@ internal fun SwipeDeck(
     current: MediaItem,
     next: MediaItem?,
     canUndo: Boolean,
-    haptics: Haptics,
+    onCommit: () -> Unit,
     onDecide: (Decision) -> Unit,
     onUndo: () -> Unit,
     modifier: Modifier = Modifier,
@@ -109,7 +107,7 @@ internal fun SwipeDeck(
         if (leaving) return
         leaving = true
         settling?.cancel()
-        haptics.perform(HapticEvent.Confirm)
+        onCommit()
         // This card's own callback, taken now: after the animation another card may be on top.
         val decide = onDecide
         // Started at once, so closing the screen in the same instant still reaches the finally.

@@ -190,7 +190,8 @@ private fun OpenReview(
                 Column {
                     header()
                     // The report of a move to the trash says it too.
-                    if (state.report == null) {
+                    val told = state.report?.let { it.kind == RemovalKind.Trash && it.removed > 0 } == true
+                    if (!told) {
                         Text(
                             stringResource(R.string.review_trash_note),
                             Modifier.padding(vertical = 4.dp),
