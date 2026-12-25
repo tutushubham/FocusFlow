@@ -5,10 +5,12 @@ import android.text.format.Formatter
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -102,12 +104,8 @@ private fun AlbumCard(
 @Composable
 private fun Cover(uri: Uri) {
     val cover = (rememberThumbnail(uri, 256, 256) as? Thumbnail.Loaded)?.bitmap
-    val shape =
-        Modifier
-            .size(72.dp)
-            .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-    // A cover that cannot be decoded leaves the plain square.
-    cover?.let { Image(it.asImageBitmap(), contentDescription = null, modifier = shape, contentScale = ContentScale.Crop) }
-        ?: Column(shape) {}
+    Box(Modifier.size(72.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceVariant)) {
+        // A cover that cannot be decoded leaves the plain square.
+        cover?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+    }
 }

@@ -60,4 +60,22 @@ class DeckTest {
         assertEquals(1L, changed.current)
         assertEquals(9L, changed.decide(Decision.Keep).current)
     }
+
+    @Test
+    fun startingOverForgetsOnlyTheItemsThatCanBeSeen() {
+        val again = Deck(listOf(1L, 2L), mapOf(1L to Decision.Keep, 2L to Decision.Toss, 9L to Decision.Toss)).startOver()
+
+        assertEquals(1L, again.current)
+        assertEquals(mapOf(9L to Decision.Toss), again.decisions)
+        assertFalse(again.canUndo)
+    }
+
+    @Test
+    fun anItemWhoseMarkWasForgottenByARemovalIsNotOfferedAgain() {
+        val back = deck.decide(Decision.Toss).decide(Decision.Toss).withSaved(mapOf(2L to Decision.Keep))
+
+        assertEquals(listOf(2L, 3L), back.items)
+        assertEquals(3L, back.current)
+        assertEquals(listOf(2L), back.history)
+    }
 }

@@ -4,7 +4,7 @@
 | Module | Content |
 |---|---|
 | `app` | Activity, navigation, Hilt wiring |
-| `core:ui` | Brand colours and shapes over the factory theme; the loading state; MediaStore thumbnails |
+| `core:ui` | Brand colours and shapes over the factory theme; the top bar, loading and error states; MediaStore thumbnails |
 | `core:decisions` | The deck's rules (decide, undo, resume) and saved progress per album |
 | `feature:onboarding` | First-run pages |
 | `feature:albums` | Albums screen |
