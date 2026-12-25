@@ -29,7 +29,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -37,6 +36,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,13 +86,14 @@ internal fun SwipeDeck(
     // Written straight from the gesture, so the release always sees where the finger got to.
     var offset by remember(current.id) { mutableFloatStateOf(0f) }
     var width by remember { mutableFloatStateOf(1f) }
+    // Muted until asked, then kept for the videos that follow.
+    var sound by rememberSaveable { mutableStateOf(false) }
     var leaving by remember(current.id) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val reducedMotion = DsTokens.reducedMotion
     val fade = remember(current.id) { Animatable(1f) }
     var settling by remember { mutableStateOf<Job?>(null) }
-    // The two things the card shows of a drag, so it is not rebuilt for every pixel.
-    val still by remember(current.id) { derivedStateOf { offset == 0f } }
+    // Read through derivedStateOf, so the card is not rebuilt for every pixel of a drag.
     val leaning by remember(current.id) {
         derivedStateOf {
             when {
@@ -211,7 +212,7 @@ internal fun SwipeDeck(
                             },
                     ) {
                         Box(Modifier.fillMaxSize()) {
-                            Picture(item, playable = top && !leaving && still)
+                            Picture(item, top, sound) { sound = it }
                             if (hint != null) {
                                 Tag(
                                     if (keeping) keepAction else tossAction,
@@ -285,18 +286,12 @@ private fun Tag(
 @Composable
 private fun Picture(
     item: MediaItem,
-    playable: Boolean,
+    top: Boolean,
+    sound: Boolean,
+    onSoundChange: (Boolean) -> Unit,
 ) {
-    var playing by remember(item.id) { mutableStateOf(false) }
-    // A swipe or leaving the top ends playback for good: nothing restarts on its own.
-    LaunchedEffect(playable) { if (!playable) playing = false }
     val video = item.type == MediaType.Video
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        // Swiping stops the video: the player leaves and the poster comes back.
-        if (video && playing && playable) {
-            VideoPlayer(item.uri, onEnd = { playing = false })
-            return@BoxWithConstraints
-        }
         val description = stringResource(if (video) R.string.deck_video else R.string.deck_photo)
         when (val thumbnail = rememberThumbnail(item.uri, constraints.maxWidth, constraints.maxHeight)) {
             Thumbnail.Loading -> {
@@ -316,19 +311,8 @@ private fun Picture(
                 )
             }
         }
-        if (video && playable) {
-            IconButton(onClick = { playing = true }, modifier = Modifier.size(72.dp)) {
-                Icon(
-                    painterResource(R.drawable.ic_play),
-                    contentDescription = stringResource(R.string.deck_play),
-                    modifier =
-                        Modifier
-                            .size(64.dp)
-                            .background(MaterialTheme.colorScheme.inverseSurface, MaterialTheme.shapes.extraLarge),
-                    tint = MaterialTheme.colorScheme.inverseOnSurface,
-                )
-            }
-        }
+        // Over the poster; only the card being decided plays, also while it is dragged or flying off.
+        if (video && top) VideoPlayer(item.uri, autoplay = !DsTokens.reducedMotion, sound, onSoundChange)
     }
 }
 

@@ -10,6 +10,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertIsDisplayed
@@ -18,10 +19,12 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.datastore.core.DataStore
@@ -30,6 +33,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.lifecycle.SavedStateHandle
 import com.tutushubham.keeportoss.core.decisions.Decision
 import com.tutushubham.keeportoss.core.decisions.ProgressStore
+import io.github.tutushubham.media.MediaType
 import io.github.tutushubham.testing.FakeMediaSource
 import io.github.tutushubham.testing.InMemorySettingsRepository
 import io.github.tutushubham.testing.testMediaItem
@@ -311,6 +315,56 @@ class DeckScreenTest {
         rule.mainClock.advanceTimeByFrame()
 
         rule.onNodeWithText("Review (1 to toss)").assertIsNotEnabled()
+    }
+
+    @Test
+    fun aVideoStartsByItselfMutedAndTheSoundChoiceCarriesToTheNextOne() {
+        media.library.value =
+            mapOf("Camera" to listOf(testMediaItem(1), testMediaItem(2, MediaType.Video), testMediaItem(3, MediaType.Video)))
+        show()
+        rule.onNodeWithContentDescription("Pause video").assertIsDisplayed()
+
+        rule.onNodeWithContentDescription("Turn sound on").performClick()
+        rule.onNodeWithContentDescription("Pause video").performClick()
+        rule.onNodeWithContentDescription("Play video").assertIsDisplayed()
+        tap("Keep")
+        waitFor("2 of 3")
+
+        rule.onNodeWithContentDescription("Turn sound off").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Pause video").assertIsDisplayed()
+        tap("Keep")
+        waitFor("3 of 3")
+        rule.onNodeWithContentDescription("Turn sound off").assertDoesNotExist()
+    }
+
+    @Test
+    fun aTapOnTheVideoTurnsSoundOnAndAShortDragDoesNot() {
+        media.library.value = mapOf("Camera" to listOf(testMediaItem(1, MediaType.Video)))
+        show()
+
+        rule.onNodeWithTag(CARD_TAG).performTouchInput { swipe(center, center + Offset(width * 0.2f, 0f)) }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Turn sound on").assertIsDisplayed()
+
+        rule.onNodeWithTag(CARD_TAG).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Turn sound off").assertIsDisplayed()
+    }
+
+    @Test
+    fun aHeldVideoCardCanStillBeSwiped() {
+        media.library.value = mapOf("Camera" to listOf(testMediaItem(1), testMediaItem(2, MediaType.Video)))
+        show()
+
+        rule.onNodeWithTag(CARD_TAG).performTouchInput {
+            down(center)
+            advanceEventTime(1_000)
+            moveBy(Offset(-width * 0.3f, 0f))
+            moveBy(Offset(-width * 0.4f, 0f))
+            up()
+        }
+
+        waitFor("2 of 2")
     }
 
     @Test

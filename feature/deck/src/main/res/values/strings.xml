@@ -11,6 +11,8 @@
     <string name="deck_video">Video</string>
     <string name="deck_play">Play video</string>
     <string name="deck_pause">Pause video</string>
+    <string name="deck_sound_on">Turn sound on</string>
+    <string name="deck_sound_off">Turn sound off</string>
     <string name="deck_unreadable">Can\'t open this item</string>
     <string name="deck_resumed">Continuing where you left off</string>
     <string name="deck_said_kept">Kept. %1$,d left</string>
