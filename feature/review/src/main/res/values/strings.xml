@@ -2,17 +2,13 @@
 <resources>
     <string name="review_close_preview">Close preview</string>
     <string name="review_title">Review</string>
-    <string name="review_back">Back</string>
     <string name="review_more">More options</string>
     <string name="review_loading">Loading marked items</string>
-    <string name="review_error_title">Something went wrong</string>
-    <string name="review_error_reason">Your photos or your progress couldn\'t be read or saved.</string>
-    <string name="review_retry">Retry</string>
     <string name="review_delete">Delete permanently</string>
     <string name="review_trash">Move %1$,d to trash</string>
     <string name="review_nothing">Nothing selected</string>
     <string name="review_back_to_deck">Back to deck</string>
-    <string name="review_trash_note">Trashed photos stay on your phone for about 30 days before they free space.</string>
+    <string name="review_trash_note">Trashed items stay on your phone for about 30 days before they free space.</string>
     <string name="review_waiting">Waiting for confirmation</string>
     <string name="review_steps">Done in %1$,d steps</string>
     <string name="review_empty_title">Nothing to review</string>

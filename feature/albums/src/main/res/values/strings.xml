@@ -9,7 +9,6 @@
     <string name="albums_loading">Loading albums</string>
     <string name="albums_error_title">Couldn\'t read your photos</string>
     <string name="albums_error_reason">Your photos are unchanged.</string>
-    <string name="albums_retry">Retry</string>
     <string name="album_unnamed">Unnamed album</string>
     <plurals name="album_summary">
         <item quantity="one">%1$,d item · %2$s</item>

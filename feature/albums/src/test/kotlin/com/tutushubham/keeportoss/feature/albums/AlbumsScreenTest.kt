@@ -45,6 +45,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
 import java.io.IOException
+import com.tutushubham.keeportoss.core.ui.R as UiR
 
 /** Records system requests and answers them when the test says so. */
 private class FakeRegistry : ActivityResultRegistry() {
@@ -280,7 +281,7 @@ class AlbumsScreenTest {
         showWithAccess()
         rule.onNodeWithText(text(R.string.albums_error_title)).assertIsDisplayed()
 
-        click(R.string.albums_retry)
+        click(UiR.string.ui_retry)
 
         awaitLoaded()
         rule.onNodeWithText("Camera").assertIsDisplayed()

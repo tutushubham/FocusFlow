@@ -82,49 +82,41 @@ class DeckViewModel
                         // Without access the gallery reads as empty, which would look like a finished album.
                         check(media.access() != MediaAccess.None)
                         version = media.version()
-                        var stored = progress.load(albumId, version)
                         media
                             .items(albumId)
                             .catch { mutable.value = DeckState.Failed }
-                            .collect { items ->
+                            .collect {
                                 // MediaStore was rebuilt: the ids in hand may name other files now.
-                                if (media.version() != version) {
-                                    load()
-                                } else {
-                                    lock.withLock {
-                                        // Marks on items that left while the app was away are stale: see forgetMissing.
-                                        if (mutable.value !is DeckState.Open && media.access() == MediaAccess.Full) {
-                                            val present = items.mapTo(HashSet()) { it.id }
-                                            // Tidying only: failing to write it must not replace the deck with an error.
-                                            try {
-                                                progress.forgetMissing(albumId, version, present)
-                                            } catch (_: IOException) {
-                                            }
-                                            stored = progress.load(albumId, version)
-                                        }
-                                        show(items, stored)
-                                    }
-                                }
+                                if (media.version() != version) load() else lock.withLock { show(it) }
                             }
                     }
                 }
         }
 
-        private fun show(
-            items: List<MediaItem>,
-            stored: Map<Long, Decision>,
-        ) {
+        private suspend fun show(items: List<MediaItem>) {
             val byId = items.associateBy { it.id }
             val ids = items.map { it.id }
             val open = mutable.value as? DeckState.Open
             mutable.value =
                 if (open == null) {
-                    val deck = Deck(ids, stored)
+                    val deck = Deck(ids, tidied(byId.keys))
                     DeckState.Open(deck, byId, resumed = deck.reviewed > 0 && deck.current != null)
                 } else {
                     val gone = open.deck.items.count { it !in byId && it !in open.deck.decisions }
-                    open.copy(deck = open.deck.withItems(ids), items = byId, gone = gone)
+                    open.copy(deck = open.deck.withItems(ids), items = byId, gone = open.gone + gone)
                 }
+        }
+
+        /** The saved decisions, without marks on items that left while the app was away: see forgetMissing. */
+        private suspend fun tidied(present: Set<Long>): Map<Long, Decision> {
+            if (media.access() == MediaAccess.Full) {
+                // Tidying only: failing to write it must not replace the deck with an error.
+                try {
+                    progress.forgetMissing(albumId, version, present)
+                } catch (_: IOException) {
+                }
+            }
+            return progress.load(albumId, version)
         }
 
         fun decide(
@@ -143,8 +135,7 @@ class DeckViewModel
                     runCatchingRead {
                         val stored = progress.load(albumId, version)
                         if (stored != open.deck.decisions) {
-                            val history = open.deck.history.filter { it in stored }
-                            mutable.value = open.copy(deck = open.deck.copy(decisions = stored, history = history), last = null)
+                            mutable.value = open.copy(deck = open.deck.withSaved(stored), last = null)
                         }
                     }
                 }
@@ -154,7 +145,7 @@ class DeckViewModel
         fun undo() = change(Action.Undone) { it.undo() }
 
         /** Every choice in this album is forgotten, marks included. Removes nothing. */
-        fun startOver() = change(null) { Deck(it.items, emptyMap()) }
+        fun startOver() = change(null) { it.startOver() }
 
         /** Saved first, shown second: the next card never appears over an unsaved decision. */
         private fun change(

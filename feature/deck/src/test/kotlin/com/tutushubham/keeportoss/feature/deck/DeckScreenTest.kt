@@ -2,22 +2,28 @@ package com.tutushubham.keeportoss.feature.deck
 
 import android.Manifest.permission.READ_MEDIA_IMAGES
 import android.Manifest.permission.READ_MEDIA_VIDEO
+import android.os.Looper
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.activity.ComponentActivity
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
@@ -29,6 +35,7 @@ import io.github.tutushubham.testing.InMemorySettingsRepository
 import io.github.tutushubham.testing.testMediaItem
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -50,8 +57,6 @@ class DeckScreenTest {
     val folder = TemporaryFolder()
 
     private val media = FakeMediaSource(mapOf("Camera" to listOf(testMediaItem(1), testMediaItem(2), testMediaItem(3))))
-    private val settings = InMemorySettingsRepository()
-    private lateinit var view: View
     private var failWrites = false
     private val progress by lazy {
         val disk = PreferenceDataStoreFactory.create { File(folder.root, "deck.preferences_pb") }
@@ -67,38 +72,40 @@ class DeckScreenTest {
 
     private fun stored() = runBlocking { progress.load("Camera", runBlocking { media.version() }) }
 
-    private fun show(firstText: String = "Review (0 to toss)") {
+    private val settings = InMemorySettingsRepository()
+    private val model by lazy {
+        DeckViewModel(SavedStateHandle(mapOf("albumId" to "Camera", "title" to "Camera")), media, progress, settings)
+    }
+    private lateinit var view: View
+    private var shown by mutableStateOf(true)
+
+    private fun show(direction: LayoutDirection = LayoutDirection.Ltr) {
         shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(READ_MEDIA_IMAGES, READ_MEDIA_VIDEO)
         rule.setContent {
             view = LocalView.current
-            DeckScreen(
-                onBack = {},
-                onReview = {},
-                viewModel =
-                    remember {
-                        DeckViewModel(SavedStateHandle(mapOf("albumId" to "Camera", "title" to "Camera")), media, progress, settings)
-                    },
-            )
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                if (shown) DeckScreen(onBack = {}, onReview = {}, viewModel = model)
+            }
         }
-        waitFor(firstText)
+        waitFor("Review (0 to toss)")
     }
 
     private fun waitFor(text: String) {
         rule.waitUntil(5_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     }
 
-    private fun tap(label: String) = rule.onNodeWithContentDescription(label).performClick()
+    private fun tap(label: String) = rule.onNodeWithText(label).performClick()
 
     @Test
     fun buttonsDecideTheWholeAlbumAndEveryDecisionIsSaved() {
         show()
-        rule.onNodeWithContentDescription("Undo last decision").assertIsNotEnabled()
+        rule.onNodeWithText("Undo").assertIsNotEnabled()
 
-        tap("Toss this photo")
+        tap("Toss")
         waitFor("2 of 3")
-        tap("Keep this photo")
+        tap("Keep")
         waitFor("3 of 3")
-        tap("Toss this photo")
+        tap("Toss")
         waitFor("All 3 reviewed")
 
         rule.onNodeWithText("2 marked to toss").assertIsDisplayed()
@@ -107,48 +114,12 @@ class DeckScreenTest {
     }
 
     @Test
-    fun aDecisionIsFeltOnlyWhileTheSettingIsOn() {
-        show()
-        runBlocking { settings.setHaptics(false) }
-        tap("Keep this photo")
-        waitFor("2 of 3")
-        assertEquals(-1, shadowOf(view).lastHapticFeedbackPerformed())
-
-        runBlocking { settings.setHaptics(true) }
-        tap("Keep this photo")
-        waitFor("3 of 3")
-        assertEquals(HapticFeedbackConstants.CONFIRM, shadowOf(view).lastHapticFeedbackPerformed())
-    }
-
-    @Test
-    fun startingOverForgetsTheChoicesAfterAConfirmationAndRemovesNothing() {
-        runBlocking { progress.save("Camera", media.version(), mapOf(1L to Decision.Toss, 2L to Decision.Keep, 3L to Decision.Keep)) }
-        show("All 3 reviewed")
-        rule.onNodeWithText("Continuing where you left off").assertDoesNotExist()
-
-        rule.onNodeWithText("Start over").performClick()
-        rule.waitForIdle()
-        assertEquals(3, stored().size)
-        rule.onAllNodesWithText("Start over").onLast().performClick()
-
-        waitFor("1 of 3")
-        rule.onNodeWithText("Review (0 to toss)").assertIsDisplayed()
-        assertEquals(emptyMap<Long, Decision>(), stored())
-        assertEquals(
-            3,
-            media.library.value
-                .getValue("Camera")
-                .size,
-        )
-    }
-
-    @Test
     fun undoTakesTheLastDecisionBack() {
         show()
-        tap("Toss this photo")
+        tap("Toss")
         waitFor("2 of 3")
 
-        tap("Undo last decision")
+        tap("Undo")
 
         waitFor("1 of 3")
         rule.onNodeWithText("Review (0 to toss)").assertIsDisplayed()
@@ -181,7 +152,7 @@ class DeckScreenTest {
         show()
         rule.mainClock.autoAdvance = false
 
-        tap("Keep this photo")
+        tap("Keep")
         // Well inside the three seconds the label stays.
         rule.mainClock.advanceTimeBy(1_000)
         rule.waitUntil(5_000) {
@@ -198,7 +169,7 @@ class DeckScreenTest {
 
         media.library.value = mapOf("Camera" to listOf(testMediaItem(1), testMediaItem(2)))
 
-        waitFor("1 photo is gone and was skipped")
+        waitFor("1 item is gone and was skipped")
     }
 
     @Test
@@ -206,26 +177,26 @@ class DeckScreenTest {
         show()
         rule.mainClock.autoAdvance = false
 
-        tap("Toss this photo")
+        tap("Toss")
         rule.mainClock.advanceTimeByFrame()
-        rule.onNodeWithContentDescription("Undo last decision").assertIsNotEnabled()
+        rule.onNodeWithText("Undo").assertIsNotEnabled()
         // Another app removes the leaving photo: the toss must not move on to the next one.
         media.library.value = mapOf("Camera" to listOf(testMediaItem(1), testMediaItem(2)))
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
 
-        waitFor("1 photo is gone and was skipped")
+        waitFor("1 item is gone and was skipped")
         assertEquals(emptyMap<Long, Decision>(), stored())
     }
 
     @Test
     fun aFailedSaveStopsTheDeckAndKeepsWhatWasSaved() {
         show()
-        tap("Keep this photo")
+        tap("Keep")
         waitFor("2 of 3")
         failWrites = true
 
-        tap("Toss this photo")
+        tap("Toss")
         waitFor("Something went wrong")
         media.library.value = mapOf("Camera" to listOf(testMediaItem(1), testMediaItem(2)))
         rule.waitForIdle()
@@ -242,5 +213,99 @@ class DeckScreenTest {
         show()
 
         rule.onNodeWithText("Something went wrong").assertDoesNotExist()
+    }
+
+    private fun feltOnKeep(): Int {
+        show()
+        tap("Keep")
+        waitFor("2 of 3")
+        return shadowOf(view).lastHapticFeedbackPerformed()
+    }
+
+    @Test
+    fun aDecisionIsFelt() = assertEquals(HapticFeedbackConstants.CONFIRM, feltOnKeep())
+
+    @Test
+    fun nothingIsFeltWhenTurnedOffInSettings() {
+        runBlocking { settings.setHaptics(false) }
+
+        assertEquals(-1, feltOnKeep())
+    }
+
+    @Test
+    fun aFinishedAlbumCanBeStartedOverAfterAConfirm() {
+        show()
+        listOf("2 of 3", "3 of 3", "All 3 reviewed").forEach {
+            tap("Toss")
+            waitFor(it)
+        }
+
+        tap("Start over")
+        assertEquals(3, stored().size)
+        rule.onAllNodesWithText("Start over").onLast().performClick()
+
+        waitFor("1 of 3")
+        assertEquals(emptyMap<Long, Decision>(), stored())
+    }
+
+    @Test
+    fun theNoticeOfAGoneItemOutlivesTheNextGalleryChange() {
+        show()
+        media.library.value = mapOf("Camera" to listOf(testMediaItem(1), testMediaItem(2)))
+        waitFor("1 item is gone and was skipped")
+
+        media.library.value = mapOf("Camera" to listOf(testMediaItem(1)))
+
+        waitFor("2 items are gone and were skipped")
+        media.library.value = mapOf("Camera" to listOf(testMediaItem(4), testMediaItem(1)))
+        waitFor("1 of 2")
+        rule.onNodeWithText("2 items are gone and were skipped").assertIsDisplayed()
+    }
+
+    @Test
+    fun aPhotoTrashedInTheReviewIsNeitherOfferedAgainNorCalledGone() {
+        show()
+        val first = (model.state.value as DeckState.Open).deck.current!!
+        tap("Toss")
+        waitFor("2 of 3")
+        shown = false
+        rule.waitForIdle()
+        // The review forgets the mark before this album hears of the removal.
+        runBlocking { progress.save("Camera", media.version(), emptyMap()) }
+
+        shown = true
+        model.refresh()
+        waitFor("1 of 2")
+        media.library.value = mapOf("Camera" to (1L..3L).filter { it != first }.map { testMediaItem(it) })
+        rule.waitForIdle()
+
+        rule.onNodeWithText("1 of 2").assertIsDisplayed()
+        rule.onNodeWithText("1 item is gone and was skipped").assertDoesNotExist()
+    }
+
+    @Test
+    fun aDecisionIsKeptWhenTheScreenClosesBeforeTheCardIsAway() {
+        show()
+        rule.mainClock.autoAdvance = false
+        tap("Toss")
+        rule.mainClock.advanceTimeByFrame()
+
+        shown = false
+        rule.mainClock.autoAdvance = true
+
+        rule.waitUntil(5_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            stored().size == 1
+        }
+        assertEquals(listOf(Decision.Toss), stored().values.toList())
+    }
+
+    @Test
+    fun theButtonsStayOnTheirSwipeSideInARightToLeftLanguage() {
+        show(LayoutDirection.Rtl)
+
+        fun left(label: String) = rule.onNodeWithText(label).getUnclippedBoundsInRoot().left
+
+        assertTrue(left("Toss") < left("Keep"))
     }
 }

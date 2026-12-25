@@ -8,7 +8,6 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -38,12 +37,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tutushubham.keeportoss.core.ui.BackBar
+import com.tutushubham.keeportoss.core.ui.Failed
 import com.tutushubham.keeportoss.core.ui.Loading
 import io.github.tutushubham.designsystem.ConfirmSheet
 import io.github.tutushubham.designsystem.EmptyState
@@ -93,11 +94,7 @@ internal fun ReviewContent(
                 }
 
                 ReviewState.Failed -> {
-                    EmptyState(
-                        title = stringResource(R.string.review_error_title),
-                        reason = stringResource(R.string.review_error_reason),
-                        action = { Button(onClick = onRetry) { Text(stringResource(R.string.review_retry)) } },
-                    )
+                    Failed(onRetry)
                 }
 
                 is ReviewState.Open -> {
@@ -119,24 +116,12 @@ private fun TopBar(
     val ticked = open?.ticked.orEmpty()
     val size = Formatter.formatShortFileSize(LocalContext.current, ticked.sumOf { it.bytes })
     val enabled = open != null && !open.waiting
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack, enabled = open?.waiting != true) {
-            Icon(painterResource(UiR.drawable.ic_back), contentDescription = stringResource(R.string.review_back))
-        }
-        Column(Modifier.weight(1f)) {
-            Text(
-                stringResource(R.string.review_title),
-                Modifier.semantics { heading() },
-                style = MaterialTheme.typography.titleLarge,
-            )
-            if (open != null) {
-                Text(
-                    pluralStringResource(R.plurals.review_subtitle, ticked.size, ticked.size, size),
-                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-        }
+    BackBar(
+        title = stringResource(R.string.review_title),
+        onBack = onBack,
+        backEnabled = open?.waiting != true,
+        subtitle = open?.let { pluralStringResource(R.plurals.review_subtitle, ticked.size, ticked.size, size) },
+    ) {
         Box {
             IconButton(onClick = { menu = true }, enabled = enabled && ticked.isNotEmpty()) {
                 Icon(painterResource(R.drawable.ic_more), contentDescription = stringResource(R.string.review_more))
@@ -204,11 +189,14 @@ private fun OpenReview(
             header = {
                 Column {
                     header()
-                    Text(
-                        stringResource(R.string.review_trash_note),
-                        Modifier.padding(vertical = 4.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                    // The report of a move to the trash says it too.
+                    if (state.report == null) {
+                        Text(
+                            stringResource(R.string.review_trash_note),
+                            Modifier.padding(vertical = 4.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                 }
             },
         )

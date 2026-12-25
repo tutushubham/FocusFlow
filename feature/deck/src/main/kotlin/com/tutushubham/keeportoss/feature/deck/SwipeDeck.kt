@@ -28,7 +28,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -43,6 +45,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -51,13 +54,17 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.tutushubham.keeportoss.core.decisions.Decision
 import com.tutushubham.keeportoss.core.ui.Thumbnail
 import com.tutushubham.keeportoss.core.ui.rememberThumbnail
 import io.github.tutushubham.designsystem.DsTokens
+import io.github.tutushubham.haptics.HapticEvent
+import io.github.tutushubham.haptics.Haptics
 import io.github.tutushubham.media.MediaItem
 import io.github.tutushubham.media.MediaType
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -65,15 +72,15 @@ import com.tutushubham.keeportoss.core.ui.R as UiR
 
 /**
  * The card with the one underneath, and the three buttons. Swipe left is toss, right is keep, and every swipe
- * has a button that does the same. In a wide, short space the buttons sit at the sides. [onCommit] is called when a
- * card starts to leave, [onDecide] once it has left.
+ * has a button that does the same. In a wide, short space the buttons sit at the sides. Laid out left to right in
+ * every language, because the swipes do not mirror.
  */
 @Composable
 internal fun SwipeDeck(
     current: MediaItem,
     next: MediaItem?,
     canUndo: Boolean,
-    onCommit: () -> Unit,
+    haptics: Haptics,
     onDecide: (Decision) -> Unit,
     onUndo: () -> Unit,
     modifier: Modifier = Modifier,
@@ -83,26 +90,42 @@ internal fun SwipeDeck(
     var width by remember { mutableFloatStateOf(1f) }
     var leaving by remember(current.id) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val still = DsTokens.reducedMotion
+    val reducedMotion = DsTokens.reducedMotion
     val fade = remember(current.id) { Animatable(1f) }
     var settling by remember { mutableStateOf<Job?>(null) }
+    // The two things the card shows of a drag, so it is not rebuilt for every pixel.
+    val still by remember(current.id) { derivedStateOf { offset == 0f } }
+    val leaning by remember(current.id) {
+        derivedStateOf {
+            when {
+                abs(offset) <= width * HINT -> null
+                offset > 0 -> Decision.Keep
+                else -> Decision.Toss
+            }
+        }
+    }
 
     fun commit(decision: Decision) {
         if (leaving) return
         leaving = true
         settling?.cancel()
-        onCommit()
+        haptics.perform(HapticEvent.Confirm)
         // This card's own callback, taken now: after the animation another card may be on top.
         val decide = onDecide
-        scope.launch {
-            // Reduced motion: the card fades instead of flying off.
-            if (still) {
-                fade.animateTo(0f)
-            } else {
-                val target = if (decision == Decision.Keep) width * 1.2f else -width * 1.2f
-                animate(offset, target) { value, _ -> offset = value }
+        // Started at once, so closing the screen in the same instant still reaches the finally.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                // Reduced motion: the card fades instead of flying off.
+                if (reducedMotion) {
+                    fade.animateTo(0f)
+                } else {
+                    val target = if (decision == Decision.Keep) width * 1.2f else -width * 1.2f
+                    animate(offset, target) { value, _ -> offset = value }
+                }
+            } finally {
+                // Also when the screen closes or rotates before the card is away.
+                decide(decision)
             }
-            decide(decision)
         }
     }
 
@@ -113,33 +136,17 @@ internal fun SwipeDeck(
     }
 
     val toss: @Composable (Modifier) -> Unit = {
-        val label = stringResource(R.string.deck_toss_label)
-        OutlinedButton(
-            onClick = { commit(Decision.Toss) },
-            contentPadding = ButtonPadding,
-            modifier = it.semantics { contentDescription = label },
-        ) {
+        OutlinedButton(onClick = { commit(Decision.Toss) }, modifier = it, contentPadding = ButtonPadding) {
             ButtonBody(R.drawable.ic_bin, R.string.deck_toss)
         }
     }
     val undo: @Composable (Modifier) -> Unit = {
-        val label = stringResource(R.string.deck_undo_label)
-        FilledTonalButton(
-            onClick = onUndo,
-            contentPadding = ButtonPadding,
-            enabled = canUndo && !leaving,
-            modifier = it.semantics { contentDescription = label },
-        ) {
+        FilledTonalButton(onClick = onUndo, modifier = it, enabled = canUndo && !leaving, contentPadding = ButtonPadding) {
             ButtonBody(R.drawable.ic_undo, R.string.deck_undo)
         }
     }
     val keep: @Composable (Modifier) -> Unit = {
-        val label = stringResource(R.string.deck_keep_label)
-        Button(
-            onClick = { commit(Decision.Keep) },
-            contentPadding = ButtonPadding,
-            modifier = it.semantics { contentDescription = label },
-        ) {
+        Button(onClick = { commit(Decision.Keep) }, modifier = it, contentPadding = ButtonPadding) {
             ButtonBody(UiR.drawable.ic_check, R.string.deck_keep)
         }
     }
@@ -151,11 +158,11 @@ internal fun SwipeDeck(
             listOfNotNull(next, current).forEach { item ->
                 key(item.id) {
                     val top = item.id == current.id
-                    val hint = top && abs(offset) > width * HINT
-                    val keeping = offset > 0
+                    val hint = leaning.takeIf { top }
+                    val keeping = hint == Decision.Keep
                     val edge = if (keeping) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                     Card(
-                        border = if (hint) BorderStroke(6.dp, edge) else null,
+                        border = if (hint != null) BorderStroke(6.dp, edge) else null,
                         modifier =
                             if (!top) {
                                 // Out of TalkBack's way until it is the card being decided.
@@ -206,10 +213,10 @@ internal fun SwipeDeck(
                             },
                     ) {
                         Box(Modifier.fillMaxSize()) {
-                            Picture(item, playable = top && !leaving && offset == 0f)
-                            if (hint) {
+                            Picture(item, playable = top && !leaving && still)
+                            if (hint != null) {
                                 Tag(
-                                    stringResource(if (keeping) R.string.deck_keep else R.string.deck_toss),
+                                    if (keeping) keepAction else tossAction,
                                     Modifier.align(if (keeping) Alignment.CenterStart else Alignment.CenterEnd),
                                 )
                             }
@@ -220,27 +227,29 @@ internal fun SwipeDeck(
         }
     }
 
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        if (maxWidth > maxHeight) {
-            Row(
-                Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                toss(Modifier)
-                card(Modifier.weight(1f))
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    undo(Modifier)
-                    keep(Modifier)
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        BoxWithConstraints(modifier.fillMaxWidth()) {
+            if (maxWidth > maxHeight) {
+                Row(
+                    Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    toss(Modifier)
+                    card(Modifier.weight(1f))
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        undo(Modifier)
+                        keep(Modifier)
+                    }
                 }
-            }
-        } else {
-            Column(Modifier.fillMaxSize()) {
-                card(Modifier.fillMaxWidth().weight(1f))
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    toss(Modifier.weight(1f))
-                    undo(Modifier.weight(1f))
-                    keep(Modifier.weight(1f))
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    card(Modifier.fillMaxWidth().weight(1f))
+                    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        toss(Modifier.weight(1f))
+                        undo(Modifier.weight(1f))
+                        keep(Modifier.weight(1f))
+                    }
                 }
             }
         }
