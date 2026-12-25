@@ -2,12 +2,16 @@ package com.tutushubham.keeportoss.feature.deck
 
 import android.Manifest.permission.READ_MEDIA_IMAGES
 import android.Manifest.permission.READ_MEDIA_VIDEO
+import android.view.HapticFeedbackConstants
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -21,6 +25,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.tutushubham.keeportoss.core.decisions.Decision
 import com.tutushubham.keeportoss.core.decisions.ProgressStore
 import io.github.tutushubham.testing.FakeMediaSource
+import io.github.tutushubham.testing.InMemorySettingsRepository
 import io.github.tutushubham.testing.testMediaItem
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -45,6 +50,8 @@ class DeckScreenTest {
     val folder = TemporaryFolder()
 
     private val media = FakeMediaSource(mapOf("Camera" to listOf(testMediaItem(1), testMediaItem(2), testMediaItem(3))))
+    private val settings = InMemorySettingsRepository()
+    private lateinit var view: View
     private var failWrites = false
     private val progress by lazy {
         val disk = PreferenceDataStoreFactory.create { File(folder.root, "deck.preferences_pb") }
@@ -60,19 +67,20 @@ class DeckScreenTest {
 
     private fun stored() = runBlocking { progress.load("Camera", runBlocking { media.version() }) }
 
-    private fun show() {
+    private fun show(firstText: String = "Review (0 to toss)") {
         shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(READ_MEDIA_IMAGES, READ_MEDIA_VIDEO)
         rule.setContent {
+            view = LocalView.current
             DeckScreen(
                 onBack = {},
                 onReview = {},
                 viewModel =
                     remember {
-                        DeckViewModel(SavedStateHandle(mapOf("albumId" to "Camera", "title" to "Camera")), media, progress)
+                        DeckViewModel(SavedStateHandle(mapOf("albumId" to "Camera", "title" to "Camera")), media, progress, settings)
                     },
             )
         }
-        waitFor("Review (0 to toss)")
+        waitFor(firstText)
     }
 
     private fun waitFor(text: String) {
@@ -96,6 +104,42 @@ class DeckScreenTest {
         rule.onNodeWithText("2 marked to toss").assertIsDisplayed()
         assertEquals(2, stored().values.count { it == Decision.Toss })
         assertEquals(3, stored().size)
+    }
+
+    @Test
+    fun aDecisionIsFeltOnlyWhileTheSettingIsOn() {
+        show()
+        runBlocking { settings.setHaptics(false) }
+        tap("Keep this photo")
+        waitFor("2 of 3")
+        assertEquals(-1, shadowOf(view).lastHapticFeedbackPerformed())
+
+        runBlocking { settings.setHaptics(true) }
+        tap("Keep this photo")
+        waitFor("3 of 3")
+        assertEquals(HapticFeedbackConstants.CONFIRM, shadowOf(view).lastHapticFeedbackPerformed())
+    }
+
+    @Test
+    fun startingOverForgetsTheChoicesAfterAConfirmationAndRemovesNothing() {
+        runBlocking { progress.save("Camera", media.version(), mapOf(1L to Decision.Toss, 2L to Decision.Keep, 3L to Decision.Keep)) }
+        show("All 3 reviewed")
+        rule.onNodeWithText("Continuing where you left off").assertDoesNotExist()
+
+        rule.onNodeWithText("Start over").performClick()
+        rule.waitForIdle()
+        assertEquals(3, stored().size)
+        rule.onAllNodesWithText("Start over").onLast().performClick()
+
+        waitFor("1 of 3")
+        rule.onNodeWithText("Review (0 to toss)").assertIsDisplayed()
+        assertEquals(emptyMap<Long, Decision>(), stored())
+        assertEquals(
+            3,
+            media.library.value
+                .getValue("Camera")
+                .size,
+        )
     }
 
     @Test
@@ -128,6 +172,7 @@ class DeckScreenTest {
         show()
 
         waitFor("2 of 3")
+        rule.onNodeWithText("Continuing where you left off").assertIsDisplayed()
     }
 
     @Test

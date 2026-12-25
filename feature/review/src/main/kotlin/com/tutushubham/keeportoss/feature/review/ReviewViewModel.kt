@@ -184,16 +184,18 @@ class ReviewViewModel
                         load()
                         return@launch
                     }
-                    val confirmation =
-                        safety.preview(FEATURE, chosen.map { it.uri.toString() }).confirm() ?: return@launch
+                    // Null when nothing was asked: the screen is only unlocked again.
+                    val confirmation = safety.preview(FEATURE, chosen.map { it.uri.toString() }).confirm()
                     val outcome =
-                        remover.remove(safety, confirmation, kind) { request ->
-                            val result = CompletableDeferred<Boolean>()
-                            answer = result
-                            update { it.copy(request = request) }
-                            result.await()
-                        } ?: return@launch
-                    lock.withLock { finish(chosen, outcome) }
+                        confirmation?.let {
+                            remover.remove(safety, it, kind) { request ->
+                                val result = CompletableDeferred<Boolean>()
+                                answer = result
+                                update { open -> open.copy(request = request) }
+                                result.await()
+                            }
+                        }
+                    if (outcome != null) lock.withLock { finish(chosen, outcome) }
                 }
                 update { it.copy(waiting = false, request = null) }
             }
@@ -203,8 +205,8 @@ class ReviewViewModel
             chosen: List<MediaItem>,
             outcome: RemovalOutcome,
         ) {
-            val removed = outcome.removed.toSet()
-            val goneIds = chosen.filter { it.uri in removed || it.uri in outcome.missing }.mapTo(HashSet()) { it.id }
+            val gone = (outcome.removed + outcome.missing).toSet()
+            val goneIds = chosen.filter { it.uri in gone }.mapTo(HashSet()) { it.id }
             listed = listed - goneIds
             items = items.filterNot { it.id in goneIds }
             // Forgotten, so a photo restored from the trash is not still marked.
@@ -212,7 +214,7 @@ class ReviewViewModel
             val report =
                 Report(
                     kind = outcome.kind,
-                    removed = removed.size,
+                    removed = outcome.removed.size,
                     notRemoved = outcome.chunks.sumOf { it.notRemoved.size },
                     unknown = outcome.unknown.size,
                     alreadyGone = outcome.missing.size,

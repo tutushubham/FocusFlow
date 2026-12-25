@@ -43,9 +43,7 @@ fun RootNavHost(onboardingDone: Boolean) {
                 onOpenSettings = dropUnlessResumed { navController.navigate(Routes.SETTINGS) },
                 onOpenAlbum = { id, title ->
                     // A second tap while the screen is changing opens nothing.
-                    if (navController.currentDestination?.route ==
-                        Routes.ALBUMS
-                    ) {
+                    if (navController.currentDestination?.route == Routes.ALBUMS) {
                         navController.navigate("deck?albumId=${Uri.encode(id)}&title=${Uri.encode(title)}")
                     }
                 },

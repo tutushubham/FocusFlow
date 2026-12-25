@@ -111,6 +111,11 @@ fun SettingsScreen(
                 Text(stringResource(R.string.settings_haptics), modifier = Modifier.weight(1f))
                 Switch(checked = settings.haptics, onCheckedChange = null)
             }
+            Text(
+                stringResource(R.string.settings_privacy),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 24.dp),
+            )
         }
     }
 }

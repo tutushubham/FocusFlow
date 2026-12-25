@@ -38,12 +38,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tutushubham.keeportoss.core.ui.Loading
 import io.github.tutushubham.designsystem.ConfirmSheet
 import io.github.tutushubham.designsystem.EmptyState
 import io.github.tutushubham.media.MAX_ITEMS_PER_REQUEST
@@ -88,10 +89,7 @@ internal fun ReviewContent(
             TopBar(open, onBack, onRemove)
             when (state) {
                 ReviewState.Loading -> {
-                    val loading = stringResource(R.string.review_loading)
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(Modifier.semantics { contentDescription = loading })
-                    }
+                    Loading(stringResource(R.string.review_loading))
                 }
 
                 ReviewState.Failed -> {
@@ -126,7 +124,11 @@ private fun TopBar(
             Icon(painterResource(UiR.drawable.ic_back), contentDescription = stringResource(R.string.review_back))
         }
         Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.review_title), style = MaterialTheme.typography.titleLarge)
+            Text(
+                stringResource(R.string.review_title),
+                Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleLarge,
+            )
             if (open != null) {
                 Text(
                     pluralStringResource(R.plurals.review_subtitle, ticked.size, ticked.size, size),

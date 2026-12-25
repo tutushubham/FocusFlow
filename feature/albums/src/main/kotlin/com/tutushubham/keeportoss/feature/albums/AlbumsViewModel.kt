@@ -13,11 +13,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onStart
@@ -86,12 +83,13 @@ class AlbumsViewModel
                     ids.count { it in present }
                 }
 
+        @OptIn(ExperimentalCoroutinesApi::class)
         private fun albums(): Flow<AlbumsState> =
             media
                 .albums()
-                .combine(flow { emitAll(progress.decided(media.version())) }, ::Pair)
-                .mapLatest { (albums, decided) ->
-                    AlbumsState.Loaded(albums, reviewed(decided)) as AlbumsState
+                // The version is read with every list: a MediaStore rebuilt meanwhile makes older decisions void.
+                .flatMapLatest { albums ->
+                    progress.decided(media.version()).mapLatest<_, AlbumsState> { AlbumsState.Loaded(albums, reviewed(it)) }
                 }
                 // Only after a failure: a re-read over a list keeps the list on screen.
                 .onStart {
