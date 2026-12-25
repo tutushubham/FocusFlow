@@ -3,9 +3,9 @@
 Figma file: none (Starter plan is read-only); screen specs are markdown. Requirement IDs (G1 to G7) are in `product.md`.
 
 ## Design language
-FocusFlow's blue seed (`#2060DF`) and shape scale on the factory's `designsystem` theme; system font; light, dark and dynamic colour. Keep and toss are always an icon plus a word, never colour alone (keep: check, "Keep"; toss: bin, "Toss"). Components come from `designsystem` (`EmptyState`, `StateCard`, `ResultCard`, `ConfirmSheet`, `AdaptiveScaffold`, `TwoPane`); the `disclosure` sheet is used before the permission request. Custom components, each with its reason: `AlbumCard` (cover, count, size, progress: no shared equivalent), `SwipeDeck` (the product's core gesture), `MediaThumb` (grid cell with a mark overlay). Move any of them to `android-libs` when a second use appears.
+FocusFlow's blue seed (`#2060DF`) and shape scale on the factory's `designsystem` theme; system font; light and dark. Keep and toss are always an icon plus a word, never colour alone (keep: check, "Keep"; toss: bin, "Toss"). Components come from `designsystem` (`EmptyState`, `ConfirmSheet`); the `disclosure` sheet is used before the permission request. Custom components, each with its reason: `AlbumCard` (cover, count, size, progress: no shared equivalent), `SwipeDeck` (the product's core gesture), `ReviewGrid` (cells with a mark overlay), and in `core:ui` the parts every screen shares: `BackBar`, `Loading`, `Failed`. Move any of them to `android-libs` when a second use appears.
 
-Every screen: edge-to-edge with system-bar insets, window size classes (compact, medium, expanded) via `adaptive`, foldable hinge safe, portrait and landscape, text up to 200 percent, touch targets 48dp or more, TalkBack labels, reduced motion replaces fling and fade with a short cross-fade, right-to-left mirrors layout but not photos.
+Every screen: edge-to-edge with system-bar insets, layouts that follow the width they get, portrait and landscape, text up to 200 percent, touch targets 48dp or more, TalkBack labels, reduced motion replaces fling and fade with a short cross-fade, right-to-left mirrors layout but not photos, nor the deck, whose swipes do not mirror.
 
 ## Flows
 ```mermaid
@@ -19,13 +19,11 @@ flowchart TD
   B -- granted --> K[Deck]
   K --> R[Review]
   R -- confirm --> S[System confirmation]
-  S -- confirmed --> Z[Result]
-  S -- cancelled --> R
+  S -- result --> R
   R -- back --> K
-  Z --> L
   L --> T[Settings]
 ```
-Back: Deck, Review and Settings go back one step; Result goes to Albums; Albums exits. A deck left mid-album is saved on every swipe (G4), so back and process death lose nothing. Review is never shown with an empty set (the deck's Review button is disabled at zero).
+Back: Deck, Review and Settings go back one step; Albums exits. A deck left mid-album is saved on every swipe (G4), so back and process death lose nothing. Review is never shown with an empty set (the deck's Review button is disabled at zero).
 
 ## Screen: photo access explainer (G1)
 **Purpose:** say why access is needed before the system dialog, just in time (on first entry to Albums, not at launch).
@@ -41,7 +39,7 @@ Back: Deck, Review and Settings go back one step; Result goes to Albums; Albums 
 
 ## Screen: Albums (G2)
 **Purpose:** choose an album; see progress.
-**Layout:** top bar "Albums" with a settings action. Compact: one column; medium and expanded: grid of 2 to 4 columns by width. Each `AlbumCard`: cover, name, "1,204 items · 3.4 GB", progress bar with "312 of 1,204 reviewed" ("Not started" at zero). A finished album shows "All reviewed" with a check; tapping offers "Review again" (resets progress after a confirm).
+**Layout:** top bar "Albums" with a settings action. Compact: one column; medium and expanded: grid of 2 to 4 columns by width. Each `AlbumCard`: cover, name, "1,204 items · 3.4 GB", progress bar with "312 of 1,204 reviewed" ("Not started" at zero). A finished album shows "All reviewed" and opens at the deck's end-of-album summary, which offers "Start over".
 **States:**
 - Loading: a spinner; TalkBack "Loading albums".
 - Empty: `EmptyState` "No photos found. Photos you take will show up here."
@@ -49,9 +47,8 @@ Back: Deck, Review and Settings go back one step; Result goes to Albums; Albums 
 - Limited: banner "Showing only the photos you selected. Allow all photos to see every album." with "Change". Counts reflect the selection.
 - Error: `EmptyState` "Couldn't read your photos" with "Retry".
 - Large (5,000+ items): the gallery is read off the main thread, with the loading state until it is done.
-**Interaction:** tap opens the deck at the saved position; the list updates itself when the gallery changes. Progress and the tap arrive with the deck.
+**Interaction:** tap opens the deck at the saved position; the list updates itself when the gallery changes.
 **Accessibility:** a card reads "Camera, 1,204 items, 3.4 gigabytes, 312 reviewed"; progress has a progress role; the card is one target of 48dp or more.
-**Events:** `albums_viewed(count)`, `album_opened(items, resumed)`.
 **Acceptance:** progress matches stored progress; the limited banner shows exactly when access is partial.
 
 ## Screen: Deck (G3, G4)
@@ -62,22 +59,22 @@ Back: Deck, Review and Settings go back one step; Result goes to Albums; Albums 
 **States:**
 - Loading item: a spinner on the card, never a blank card.
 - Video: poster frame with a play badge; tap plays inline with pause and resume; swiping stops it; no autoplay.
-- Item gone (removed by another app): skipped with the notice "1 photo is gone and was skipped".
+- Item gone (removed by another app): skipped with the notice "1 item is gone and was skipped", which stays until the next decision. An item trashed in Review is not announced.
 - Undo: reverses the last decision of this session and returns that item; disabled at the start.
-- End of album: summary card "All 1,204 reviewed. 38 marked to toss." with "Review" and "Back to albums"; at zero marked: "Nothing marked to toss." and "Back to albums". "Undo" stays while there is something to undo.
+- End of album: summary card "All 1,204 reviewed. 38 marked to toss." with "Review" and "Back to albums"; at zero marked: "Nothing marked to toss." and "Back to albums". "Undo" stays while there is something to undo. "Start over" clears the album's decisions after a `ConfirmSheet` that says no photos or videos are removed.
 - Resume: reopening continues at the first undecided item, label "Continuing where you left off" for 3 seconds.
 - Process death: position and marks restored from storage.
-- Unreadable item: card "Can't open this photo"; Keep and Toss still work.
-**Accessibility:** labels "Toss this photo", "Keep this photo", "Undo last decision"; TalkBack users act through the buttons and custom actions on the card; each decision announces "Tossed. 41 left". Focus order: item, Toss, Undo, Keep, Review. Reduced motion: the card fades out instead of flying off. Edge tint and words reach 4.5:1 contrast.
+- Unreadable item: card "Can't open this item"; Keep and Toss still work.
+**Accessibility:** the buttons read as their words, "Toss", "Undo" and "Keep", and the card as "Photo" or "Video"; TalkBack users act through the buttons and custom actions on the card; each decision announces "Tossed. 41 left". Focus order: item, Toss, Undo, Keep, Review (with the buttons at the sides: Toss, item, Undo, Keep, Review). Reduced motion: the card fades out instead of flying off. Edge tint and words reach 4.5:1 contrast.
 **Acceptance:** Review's set equals what the user tossed minus undos; every decision persists before the next card shows.
 
 ## Screen: Review (G5)
 **Purpose:** the last look before anything leaves the phone.
-**Layout:** top bar "Review", subtitle "38 items to toss · 412 MB". Grid of `MediaThumb` (3 columns compact, up to 6 expanded), every cell with a check badge; tap puts it back to keep; long-press previews full size. Bottom bar: "Move 38 to trash" (primary); "Delete permanently" only in the overflow menu.
-**Wording:** under the header "Trashed photos stay on your phone for about 30 days before they free space." Permanent delete uses `ConfirmSheet`: "Delete 38 photos permanently? This frees about 412 MB and can't be undone." with "Delete permanently" and "Cancel".
+**Layout:** top bar "Review", subtitle "38 items to toss · 412 MB". Grid (3 columns compact, up to 6 expanded), every cell with a check badge; tap puts it back to keep; long-press previews full size. Bottom bar: "Move 38 to trash" (primary); "Delete permanently" only in the overflow menu.
+**Wording:** under the header "Trashed items stay on your phone for about 30 days before they free space." Permanent delete uses `ConfirmSheet`: "Delete 38 items permanently? This frees about 412 MB and can't be undone." with "Delete permanently" and "Cancel".
 **States:**
 - All put back: primary reads "Nothing selected", disabled; "Back to deck".
-- Over the batch limit (2000, to verify): sent in batches; "Done in 2 steps" shown before the first system confirmation.
+- Over the batch limit (2000): sent in batches; "Done in 2 steps" shown before the first system confirmation.
 - Item gone since marking: dropped with a notice.
 - Process death: set restored.
 - Waiting on the system dialog: screen inert, progress and "Waiting for confirmation".
@@ -85,20 +82,19 @@ Back: Deck, Review and Settings go back one step; Result goes to Albums; Albums 
 **Accessibility:** a cell reads "Photo, marked to toss, double tap to keep it"; counts update in a live region; the permanent action is two steps away and has no colour-only cue.
 **Acceptance:** the set sent to the system request equals the ticked set; cancel leaves everything and the marks; permanent delete is never the default or the primary.
 
-## Screen: Result (G6)
-**Purpose:** report what really happened.
-**Layout:** `ResultCard` with headline and figure; "Back to albums" (primary), "Keep going" (next unfinished album, if any).
+## Result of a removal (G6)
+**Purpose:** report what really happened. It is not a screen of its own: it shows at the top of Review, which keeps whatever was not removed, scrolled into view.
 **Wording (never more than happened):**
-- Trash: "38 photos moved to trash" and "412 MB will be freed when the trash is emptied or after about 30 days."
-- Permanent: "38 photos deleted" and "412 MB freed."
-- Partial: "35 of 38 photos moved to trash. 3 couldn't be moved."
-- Failure: `StateCard` "Nothing was removed. Something went wrong." with "Try again" and "Back to albums".
-**Accessibility:** the headline is a heading announced on arrival; figures carry units in words.
-**Events:** `result_shown(kind, requested, done, bytes)`.
+- Trash: "38 items moved to trash. 412 MB will be freed when the trash is emptied, or after about 30 days."
+- Permanent: "38 items deleted. 412 MB freed."
+- Partial: the line above for what went, then "3 were not removed."
+- Cancelled or failed: "Nothing was removed."
+- Not checkable: "Couldn't check what happened to 3 items. Look in your gallery."
+**Accessibility:** a live region, so it is read out when it appears.
 **Acceptance:** numbers equal what the system reported, not what was requested.
 
-## Screen: Settings (built)
-Theme and haptics from the `settings` library. Add the line "Keep or Toss uses no network and no account."
+## Screen: Settings
+Back arrow and title; theme (same as phone, light, dark); "Vibrate on swipe", felt once per keep or toss and following the phone's own touch-feedback setting; the line "Keep or Toss uses no network and no account."
 
 ## Open assumptions and questions
 - The 40 percent commit threshold and the 3-second resume label are starting values; tune on the phone.

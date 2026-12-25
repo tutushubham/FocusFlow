@@ -40,4 +40,13 @@ data class Deck(
         val id = history[index]
         return copy(decisions = decisions - id, history = history.take(index), pinned = id)
     }
+
+    /** Every item here is to be decided again. Decisions on items that are not visible now are kept. */
+    fun startOver(): Deck = Deck(items, decisions - items.toSet())
+
+    /** The decisions as saved. Only a removal forgets one, so an item that lost its own is gone. */
+    fun withSaved(saved: Map<Long, Decision>): Deck {
+        val removed = decisions.keys - saved.keys
+        return copy(items = items.filterNot { it in removed }, decisions = saved, history = history.filter { it in saved })
+    }
 }

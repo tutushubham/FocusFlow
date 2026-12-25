@@ -1,38 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="deck_back">Back</string>
     <string name="deck_review">Review (%1$,d to toss)</string>
     <string name="deck_review_short">Review</string>
     <string name="deck_counter">%1$,d of %2$,d</string>
     <string name="deck_loading">Loading photos</string>
-    <string name="deck_error_title">Something went wrong</string>
-    <string name="deck_error_reason">Your photos or your progress couldn\'t be read or saved.</string>
-    <string name="deck_retry">Retry</string>
     <string name="deck_toss">Toss</string>
     <string name="deck_keep">Keep</string>
     <string name="deck_undo">Undo</string>
-    <string name="deck_toss_label">Toss this photo</string>
-    <string name="deck_keep_label">Keep this photo</string>
-    <string name="deck_undo_label">Undo last decision</string>
     <string name="deck_photo">Photo</string>
     <string name="deck_video">Video</string>
     <string name="deck_play">Play video</string>
     <string name="deck_pause">Pause video</string>
-    <string name="deck_unreadable">Can\'t open this photo</string>
+    <string name="deck_unreadable">Can\'t open this item</string>
     <string name="deck_resumed">Continuing where you left off</string>
     <string name="deck_said_kept">Kept. %1$,d left</string>
     <string name="deck_said_tossed">Tossed. %1$,d left</string>
     <string name="deck_said_undone">Undone. %1$,d left</string>
     <string name="deck_none_marked">Nothing marked to toss.</string>
     <string name="deck_empty">Nothing left in this album</string>
+    <string name="deck_start_over">Start over</string>
+    <string name="deck_start_over_summary">Your choices in this album are cleared, so you can go through it again. No photos or videos are removed.</string>
     <string name="deck_back_to_albums">Back to albums</string>
     <plurals name="deck_marked">
         <item quantity="one">%1$,d marked to toss</item>
         <item quantity="other">%1$,d marked to toss</item>
     </plurals>
     <plurals name="deck_gone">
-        <item quantity="one">%1$,d photo is gone and was skipped</item>
-        <item quantity="other">%1$,d photos are gone and were skipped</item>
+        <item quantity="one">%1$,d item is gone and was skipped</item>
+        <item quantity="other">%1$,d items are gone and were skipped</item>
     </plurals>
     <plurals name="deck_all_reviewed">
         <item quantity="one">%1$,d reviewed</item>

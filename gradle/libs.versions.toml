@@ -20,6 +20,7 @@ ktlint = "1.8.0"
 # android-libs, built from source (settings.gradle.kts).
 factory-designsystem = { group = "io.github.tutushubham", name = "designsystem", version = "0.1.0-SNAPSHOT" }
 factory-prefs = { group = "io.github.tutushubham", name = "prefs", version = "0.1.0-SNAPSHOT" }
+factory-haptics = { group = "io.github.tutushubham", name = "haptics", version = "0.1.0-SNAPSHOT" }
 factory-disclosure = { group = "io.github.tutushubham", name = "disclosure", version = "0.1.0-SNAPSHOT" }
 factory-media = { group = "io.github.tutushubham", name = "media", version = "0.1.0-SNAPSHOT" }
 factory-safety = { group = "io.github.tutushubham", name = "safety", version = "0.1.0-SNAPSHOT" }

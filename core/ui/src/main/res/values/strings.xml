@@ -1,0 +1,6 @@
+<resources>
+    <string name="ui_back">Back</string>
+    <string name="ui_retry">Retry</string>
+    <string name="ui_error_title">Something went wrong</string>
+    <string name="ui_error_reason">Your photos or your progress couldn\'t be read or saved.</string>
+</resources>

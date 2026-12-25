@@ -1,19 +1,15 @@
 package com.tutushubham.keeportoss.feature.deck
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -23,15 +19,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -40,9 +36,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tutushubham.keeportoss.core.decisions.Decision
+import com.tutushubham.keeportoss.core.ui.BackBar
+import com.tutushubham.keeportoss.core.ui.Failed
+import com.tutushubham.keeportoss.core.ui.Loading
+import io.github.tutushubham.designsystem.ConfirmSheet
 import io.github.tutushubham.designsystem.EmptyState
+import io.github.tutushubham.haptics.Haptics
 import kotlinx.coroutines.delay
-import com.tutushubham.keeportoss.core.ui.R as UiR
 
 @Composable
 fun DeckScreen(
@@ -51,73 +51,48 @@ fun DeckScreen(
     viewModel: DeckViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val view = LocalView.current
+    val haptics = remember(view, viewModel) { Haptics(view) { viewModel.settings.value } }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
-    DeckContent(viewModel.title, state, onBack, onReview, viewModel::load, viewModel::decide, viewModel::undo)
-}
-
-@Composable
-internal fun DeckContent(
-    title: String,
-    state: DeckState,
-    onBack: () -> Unit,
-    onReview: () -> Unit,
-    onRetry: () -> Unit,
-    onDecide: (Long, Decision) -> Unit,
-    onUndo: () -> Unit,
-) {
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.safeDrawingPadding().fillMaxSize()) {
-            TopBar(title, state as? DeckState.Open, onBack)
-            when (state) {
+            BackBar(viewModel.title, onBack, Modifier.padding(end = 16.dp)) { Counter(state) }
+            when (val shown = state) {
                 DeckState.Loading -> {
-                    val loading = stringResource(R.string.deck_loading)
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(Modifier.semantics { contentDescription = loading })
-                    }
+                    Loading(stringResource(R.string.deck_loading))
                 }
 
                 DeckState.Failed -> {
-                    EmptyState(
-                        title = stringResource(R.string.deck_error_title),
-                        reason = stringResource(R.string.deck_error_reason),
-                        action = { Button(onClick = onRetry) { Text(stringResource(R.string.deck_retry)) } },
-                    )
+                    Failed(onRetry = viewModel::load)
                 }
 
                 is DeckState.Open -> {
-                    OpenDeck(state, onBack, onReview, onDecide, onUndo)
+                    OpenDeck(shown, haptics, onBack, onReview, viewModel::decide, viewModel::undo, viewModel::startOver)
                 }
             }
         }
     }
 }
 
+/** "42 of 1,204" */
 @Composable
-private fun TopBar(
-    title: String,
-    open: DeckState.Open?,
-    onBack: () -> Unit,
-) {
-    Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack) {
-            Icon(painterResource(UiR.drawable.ic_back), contentDescription = stringResource(R.string.deck_back))
-        }
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1)
-        val total = open?.deck?.items?.size ?: 0
-        if (open != null && total > 0) {
-            val position = (open.deck.reviewed + 1).coerceAtMost(total)
-            Text(stringResource(R.string.deck_counter, position, total), style = MaterialTheme.typography.bodyLarge)
-        }
-    }
+private fun Counter(state: DeckState) {
+    val deck = (state as? DeckState.Open)?.deck ?: return
+    if (deck.items.isEmpty()) return
+    val total = deck.items.size
+    val position = (deck.reviewed + 1).coerceAtMost(total)
+    Text(stringResource(R.string.deck_counter, position, total), style = MaterialTheme.typography.bodyLarge)
 }
 
 @Composable
 private fun OpenDeck(
     state: DeckState.Open,
+    haptics: Haptics,
     onBack: () -> Unit,
     onReview: () -> Unit,
     onDecide: (Long, Decision) -> Unit,
     onUndo: () -> Unit,
+    onStartOver: () -> Unit,
 ) {
     val deck = state.deck
     var showResumed by rememberSaveable { mutableStateOf(state.resumed) }
@@ -138,12 +113,13 @@ private fun OpenDeck(
         }
         Announcement(state)
         if (current == null) {
-            Summary(state, onBack, onReview, onUndo)
+            Summary(state, onBack, onReview, onUndo, onStartOver)
         } else {
             SwipeDeck(
                 current = current,
                 next = deck.next?.let(state.items::get),
                 canUndo = deck.canUndo,
+                haptics = haptics,
                 onDecide = { onDecide(current.id, it) },
                 onUndo = onUndo,
                 modifier = Modifier.weight(1f),
@@ -175,9 +151,11 @@ private fun Summary(
     onBack: () -> Unit,
     onReview: () -> Unit,
     onUndo: () -> Unit,
+    onStartOver: () -> Unit,
 ) {
     val total = state.deck.items.size
     val marked = state.deck.marked.size
+    var confirming by rememberSaveable { mutableStateOf(false) }
     EmptyState(
         title =
             if (total == 0) {
@@ -192,13 +170,27 @@ private fun Summary(
                 pluralStringResource(R.plurals.deck_marked, marked, marked)
             },
         action = {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
                 if (state.deck.canUndo) OutlinedButton(onClick = onUndo) { Text(stringResource(R.string.deck_undo)) }
                 if (marked > 0) Button(onClick = onReview) { Text(stringResource(R.string.deck_review_short)) }
                 FilledTonalButton(onClick = onBack) { Text(stringResource(R.string.deck_back_to_albums)) }
+                if (total > 0) TextButton(onClick = { confirming = true }) { Text(stringResource(R.string.deck_start_over)) }
             }
         },
+        // Scrolls, so large text on a short screen keeps every button in reach.
+        modifier = Modifier.verticalScroll(rememberScrollState()),
     )
+    if (confirming) {
+        ConfirmSheet(
+            verb = stringResource(R.string.deck_start_over),
+            summary = listOf(stringResource(R.string.deck_start_over_summary)),
+            onConfirm = {
+                confirming = false
+                onStartOver()
+            },
+            onDismiss = { confirming = false },
+        )
+    }
 }
 
 private const val RESUMED_MILLIS = 3_000L

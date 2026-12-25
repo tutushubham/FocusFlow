@@ -19,4 +19,4 @@ Issues: https://github.com/tutushubham/FocusFlow/issues
 | `docs/research/` | Framing research |
 
 ## Status
-Foundation: the app builds with onboarding, a placeholder albums screen and settings. It reads no photos yet. Screens are specified in `docs/design.md`. Next: photo access and albums.
+The basic app works end to end: photo access, albums with progress, the swipe deck, review, and moving to the trash or deleting. Not published. Signing, the store listing and ads come last.

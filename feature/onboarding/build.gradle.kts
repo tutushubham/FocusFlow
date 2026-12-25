@@ -6,18 +6,7 @@ plugins {
     alias(libs.plugins.ktlint)
 }
 
-android {
-    namespace = "com.tutushubham.keeportoss.feature.onboarding"
-    compileSdk {
-        version = release(37) { minorApiLevel = 2 }
-    }
-    defaultConfig { minSdk = 33 }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-    buildFeatures { compose = true }
-}
+android { namespace = "com.tutushubham.keeportoss.feature.onboarding" }
 
 dependencies {
     implementation(project(":core:ui"))

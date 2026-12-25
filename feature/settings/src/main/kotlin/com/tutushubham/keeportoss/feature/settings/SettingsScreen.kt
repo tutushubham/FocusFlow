@@ -16,7 +16,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -30,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tutushubham.keeportoss.core.ui.BackBar
 import com.tutushubham.keeportoss.core.ui.MaxWidthColumn
 import io.github.tutushubham.prefs.Settings
 import io.github.tutushubham.prefs.ThemeMode
@@ -59,13 +59,8 @@ fun SettingsScreen(
     onBack: () -> Unit,
 ) {
     MaxWidthColumn(Modifier.safeDrawingPadding()) {
+        BackBar(stringResource(R.string.settings_title), onBack)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
-            TextButton(onClick = onBack) { Text(stringResource(R.string.settings_back)) }
-            Text(
-                stringResource(R.string.settings_title),
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.semantics { heading() },
-            )
             if (saveFailed) {
                 Text(
                     stringResource(R.string.settings_save_failed),
@@ -76,7 +71,7 @@ fun SettingsScreen(
             Text(
                 stringResource(R.string.settings_theme),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(top = 24.dp).semantics { heading() },
+                modifier = Modifier.semantics { heading() },
             )
             Column(Modifier.selectableGroup()) {
                 ThemeMode.entries.forEach { mode ->
@@ -111,6 +106,11 @@ fun SettingsScreen(
                 Text(stringResource(R.string.settings_haptics), modifier = Modifier.weight(1f))
                 Switch(checked = settings.haptics, onCheckedChange = null)
             }
+            Text(
+                stringResource(R.string.settings_offline),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 24.dp),
+            )
         }
     }
 }

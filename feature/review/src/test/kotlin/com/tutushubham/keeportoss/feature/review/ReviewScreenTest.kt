@@ -188,7 +188,7 @@ class ReviewScreenTest {
         model.answered(true)
         await { open.report != null }
 
-        rule.onNodeWithText("1 item moved to trash.").assertIsDisplayed()
+        rule.onNodeWithText("1 item moved to trash.", substring = true).assertIsDisplayed()
         rule.onNodeWithText("1 was not removed.").assertIsDisplayed()
         assertEquals(listOf(2L), open.ticked.map { it.id })
     }
@@ -274,8 +274,8 @@ class ReviewScreenTest {
         assertEquals(mapOf(3L to Decision.Keep), stored())
     }
 
-    @Test
-    fun theScreenLaunchesTheSystemDialogOnceAndUsesItsAnswer() {
+    /** Trashes through the screen's own launcher, which answers [resultCode]. Returns how often it was launched. */
+    private fun trashThroughTheLauncher(resultCode: Int): Int {
         var launches = 0
         val registry =
             object : ActivityResultRegistry() {
@@ -286,7 +286,7 @@ class ReviewScreenTest {
                     options: ActivityOptionsCompat?,
                 ) {
                     launches++
-                    dispatchResult(requestCode, Activity.RESULT_OK, Intent())
+                    dispatchResult(requestCode, resultCode, Intent())
                 }
             }
         val owner =
@@ -299,44 +299,20 @@ class ReviewScreenTest {
             }
         }
         await { model.state.value is ReviewState.Open }
-
         rule.onNodeWithText("Move 2 to trash").performClick()
         await { open.report != null }
+        return launches
+    }
 
-        assertEquals(1, launches)
+    @Test
+    fun theScreenLaunchesTheSystemDialogOnceAndUsesItsAnswer() {
+        assertEquals(1, trashThroughTheLauncher(Activity.RESULT_OK))
         assertEquals(setOf(3L), ids())
     }
 
     @Test
     fun cancellingThroughTheRealLauncherRemovesNothing() {
-        var launches = 0
-        val registry =
-            object : ActivityResultRegistry() {
-                override fun <I, O> onLaunch(
-                    requestCode: Int,
-                    contract: ActivityResultContract<I, O>,
-                    input: I,
-                    options: ActivityOptionsCompat?,
-                ) {
-                    launches++
-                    dispatchResult(requestCode, Activity.RESULT_CANCELED, Intent())
-                }
-            }
-        val owner =
-            object : ActivityResultRegistryOwner {
-                override val activityResultRegistry = registry
-            }
-        rule.setContent {
-            CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) {
-                ReviewScreen(onBack = {}, viewModel = model)
-            }
-        }
-        await { model.state.value is ReviewState.Open }
-
-        rule.onNodeWithText("Move 2 to trash").performClick()
-        await { open.report != null }
-
-        assertEquals(1, launches)
+        assertEquals(1, trashThroughTheLauncher(Activity.RESULT_CANCELED))
         assertEquals(setOf(1L, 2L, 3L), ids())
     }
 

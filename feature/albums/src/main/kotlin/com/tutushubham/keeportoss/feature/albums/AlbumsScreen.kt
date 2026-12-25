@@ -11,7 +11,6 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,13 +35,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tutushubham.keeportoss.core.ui.Failed
+import com.tutushubham.keeportoss.core.ui.Loading
 import io.github.tutushubham.designsystem.EmptyState
 import io.github.tutushubham.disclosure.DisclosureResult
 import io.github.tutushubham.disclosure.DisclosureTarget
@@ -151,21 +150,20 @@ internal fun AlbumsContent(
                     Text(stringResource(R.string.albums_settings))
                 }
             }
-            val banner: @Composable () -> Unit = {
-                if (access == PhotoAccess.Limited) LimitedBanner(onChangeSelection)
-            }
+            val banner: (@Composable () -> Unit)? =
+                if (access == PhotoAccess.Limited) ({ LimitedBanner(onChangeSelection) }) else null
             when {
                 access == PhotoAccess.None -> {
                     Scrolling { Denied(permanentlyDenied, onAllow, onOpenAppInfo) }
                 }
 
                 albums is AlbumsState.Loaded && albums.albums.isNotEmpty() -> {
-                    AlbumGrid(albums.albums, albums.reviewed, onOpenAlbum, header = banner.takeIf { access == PhotoAccess.Limited })
+                    AlbumGrid(albums.albums, albums.reviewed, onOpenAlbum, header = banner)
                 }
 
                 else -> {
                     Scrolling {
-                        Column(Modifier.padding(horizontal = 16.dp)) { banner() }
+                        Column(Modifier.padding(horizontal = 16.dp)) { banner?.invoke() }
                         AlbumsMessage(albums, onRetry)
                     }
                 }
@@ -211,16 +209,11 @@ private fun AlbumsMessage(
 ) {
     when (albums) {
         AlbumsState.Loading -> {
-            val loading = stringResource(R.string.albums_loading)
-            Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(Modifier.semantics { contentDescription = loading })
-            }
+            Loading(stringResource(R.string.albums_loading), Modifier.fillMaxWidth().padding(32.dp))
         }
 
         AlbumsState.Failed -> {
-            EmptyState(title = stringResource(R.string.albums_error_title), reason = stringResource(R.string.albums_error_reason)) {
-                Button(onClick = onRetry) { Text(stringResource(R.string.albums_retry)) }
-            }
+            Failed(onRetry, stringResource(R.string.albums_error_title), stringResource(R.string.albums_error_reason))
         }
 
         is AlbumsState.Loaded -> {

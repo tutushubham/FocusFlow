@@ -2,17 +2,13 @@
 <resources>
     <string name="review_close_preview">Close preview</string>
     <string name="review_title">Review</string>
-    <string name="review_back">Back</string>
     <string name="review_more">More options</string>
     <string name="review_loading">Loading marked items</string>
-    <string name="review_error_title">Something went wrong</string>
-    <string name="review_error_reason">Your photos or your progress couldn\'t be read or saved.</string>
-    <string name="review_retry">Retry</string>
     <string name="review_delete">Delete permanently</string>
     <string name="review_trash">Move %1$,d to trash</string>
     <string name="review_nothing">Nothing selected</string>
     <string name="review_back_to_deck">Back to deck</string>
-    <string name="review_trash_note">Trashed photos stay on your phone for about 30 days before they free space.</string>
+    <string name="review_trash_note">Trashed items stay on your phone for about 30 days before they free space.</string>
     <string name="review_waiting">Waiting for confirmation</string>
     <string name="review_steps">Done in %1$,d steps</string>
     <string name="review_empty_title">Nothing to review</string>
@@ -34,8 +30,8 @@
         <item quantity="other">Delete %1$,d items permanently? This frees about %2$s and can\'t be undone.</item>
     </plurals>
     <plurals name="review_trashed">
-        <item quantity="one">%1$,d item moved to trash.</item>
-        <item quantity="other">%1$,d items moved to trash.</item>
+        <item quantity="one">%1$,d item moved to trash. %2$s will be freed when the trash is emptied, or after about 30 days.</item>
+        <item quantity="other">%1$,d items moved to trash. %2$s will be freed when the trash is emptied, or after about 30 days.</item>
     </plurals>
     <plurals name="review_deleted">
         <item quantity="one">%1$,d item deleted. %2$s freed.</item>
