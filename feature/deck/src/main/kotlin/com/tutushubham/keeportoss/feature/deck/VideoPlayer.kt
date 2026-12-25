@@ -1,5 +1,9 @@
 package com.tutushubham.keeportoss.feature.deck
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.SurfaceTexture
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -10,7 +14,9 @@ import android.view.TextureView
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -76,42 +82,91 @@ internal fun VideoPlayer(
     }
     // Other audio stops only while the video is heard, and comes back afterwards.
     val audio = remember(context) { context.getSystemService(AudioManager::class.java) }
-    val heard = sound && playing
-    DisposableEffect(heard) {
-        val focus =
+    val focus =
+        remember(uri) {
             AudioFocusRequest
                 .Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
                 .setOnAudioFocusChangeListener { if (it < 0) soundChange(false) }
                 .build()
-        if (heard) audio.requestAudioFocus(focus)
-        onDispose { if (heard) audio.abandonAudioFocusRequest(focus) }
+        }
+    val heard = sound && playing && prepared
+    DisposableEffect(heard) {
+        // Headphones pulled out: silent, rather than out of the speaker.
+        val unplugged =
+            object : BroadcastReceiver() {
+                override fun onReceive(
+                    context: Context,
+                    intent: Intent,
+                ) = soundChange(false)
+            }
+        if (heard) {
+            audio.requestAudioFocus(focus)
+            context.registerReceiver(unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
+        }
+        onDispose {
+            if (heard) {
+                audio.abandonAudioFocusRequest(focus)
+                context.unregisterReceiver(unplugged)
+            }
+        }
     }
     LaunchedEffect(prepared, sound) {
         val volume = if (sound) 1f else 0f
         if (prepared) runCatching { player.setVolume(volume, volume) }
     }
+
+    /** Only from a state MediaPlayer allows: pausing one that never started breaks it for good. */
+    fun run(play: Boolean) {
+        if (!prepared) return
+        runCatching {
+            if (play) {
+                player.start()
+            } else if (player.isPlaying) {
+                player.pause()
+            }
+        }
+    }
     LaunchedEffect(prepared, playing) {
-        if (!prepared) return@LaunchedEffect
-        runCatching { if (playing) player.start() else player.pause() }
-        while (playing) {
+        run(playing)
+        while (prepared && playing) {
             runCatching { progress = player.currentPosition.toFloat() / player.duration.coerceAtLeast(1) }
             delay(PROGRESS_STEP)
         }
     }
-    // The surface outlives a stop, so without this the video plays on behind the home screen.
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { stopped = true }
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { stopped = false }
+    // Acted on here, not through state: nothing recomposes while the app is stopped, and the surface outlives it.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        stopped = true
+        run(false)
+        audio.abandonAudioFocusRequest(focus)
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        stopped = false
+        run(!paused)
+        if (sound && !paused && prepared) audio.requestAudioFocus(focus)
+    }
 
     Box(
         Modifier.fillMaxSize().pointerInput(uri) {
-            detectTapGestures(
-                onPress = {
-                    tryAwaitRelease()
-                    held = false
-                },
-                onLongPress = { held = true },
-                onTap = { soundChange(!soundOn) },
-            )
+            // Not detectTapGestures: after a long press it swallows the drag, and the card could not be swiped.
+            awaitEachGesture {
+                awaitFirstDown()
+                var ended = false
+                var tapped = false
+                withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                    tapped = waitForUpOrCancellation() != null
+                    ended = true
+                }
+                if (ended) {
+                    if (tapped) soundChange(!soundOn)
+                } else {
+                    held = true
+                    try {
+                        waitForUpOrCancellation()
+                    } finally {
+                        held = false
+                    }
+                }
+            }
         },
         contentAlignment = Alignment.Center,
     ) {
@@ -145,7 +200,11 @@ internal fun VideoPlayer(
                             }
 
                             override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
+                                // Ready for a new surface.
                                 prepared = false
+                                runCatching { player.reset() }
+                                surface?.release()
+                                surface = null
                                 return true
                             }
 
