@@ -18,6 +18,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -30,6 +31,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.lifecycle.SavedStateHandle
 import com.tutushubham.keeportoss.core.decisions.Decision
 import com.tutushubham.keeportoss.core.decisions.ProgressStore
+import io.github.tutushubham.media.MediaType
 import io.github.tutushubham.testing.FakeMediaSource
 import io.github.tutushubham.testing.InMemorySettingsRepository
 import io.github.tutushubham.testing.testMediaItem
@@ -311,6 +313,26 @@ class DeckScreenTest {
         rule.mainClock.advanceTimeByFrame()
 
         rule.onNodeWithText("Review (1 to toss)").assertIsNotEnabled()
+    }
+
+    @Test
+    fun aVideoStartsByItselfMutedAndTheSoundChoiceCarriesToTheNextOne() {
+        media.library.value =
+            mapOf("Camera" to listOf(testMediaItem(1), testMediaItem(2, MediaType.Video), testMediaItem(3, MediaType.Video)))
+        show()
+        rule.onNodeWithContentDescription("Pause video").assertIsDisplayed()
+
+        rule.onNodeWithContentDescription("Turn sound on").performClick()
+        rule.onNodeWithContentDescription("Pause video").performClick()
+        rule.onNodeWithContentDescription("Play video").assertIsDisplayed()
+        tap("Keep")
+        waitFor("2 of 3")
+
+        rule.onNodeWithContentDescription("Turn sound off").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Pause video").assertIsDisplayed()
+        tap("Keep")
+        waitFor("3 of 3")
+        rule.onNodeWithContentDescription("Turn sound off").assertDoesNotExist()
     }
 
     @Test

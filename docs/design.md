@@ -60,7 +60,7 @@ Back: Deck, Review and Settings go back one step; Albums exits. A deck left mid-
 **Wording:** counter "42 of 1,204"; the last decision shows as "Tossed. 41 left"; nothing here says "deleted".
 **States:**
 - Loading item: a spinner on the card, never a blank card.
-- Video: poster frame with a play badge; tap plays inline with pause and resume; swiping stops it; no autoplay.
+- Video (a reel inside the card): the top card plays by itself, muted, and loops; the whole frame is shown, not cropped; poster until the first frame. Tap turns sound on or off, and the choice holds for the videos that follow; press and hold pauses. Buttons: pause/play bottom left, sound bottom right; a thin progress bar along the bottom. It keeps playing while dragged. Muted, other audio keeps playing. With animations off nothing autoplays. Leaving the app stops it.
 - Item gone (removed by another app): skipped with the notice "1 item is gone and was skipped", which stays until the next decision. An item removed in Review is not announced.
 - Undo: reverses the last decision of this session and returns that item; disabled at the start.
 - End of album: summary card "All 1,204 reviewed. 38 marked to toss." with "Review" and "Back to albums"; at zero marked: "Nothing marked to toss." and "Back to albums". "Undo" stays while there is something to undo. "Start over" forgets every choice in the album, marks included, after a `ConfirmSheet` that says no photo or video is removed.
