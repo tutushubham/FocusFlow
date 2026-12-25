@@ -88,7 +88,12 @@ private fun AlbumCard(
                     },
                     style = MaterialTheme.typography.bodySmall,
                 )
-                LinearProgressIndicator(progress = { done.toFloat() / album.count }, modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(
+                    progress = { done.toFloat() / album.count },
+                    modifier = Modifier.fillMaxWidth(),
+                    // The default track is nearly the card's own colour.
+                    trackColor = MaterialTheme.colorScheme.outlineVariant,
+                )
             }
         }
     }

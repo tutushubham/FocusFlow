@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -154,7 +156,7 @@ private fun OpenDeck(
     }
     val current = deck.current?.let(state.items::get)
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (showResumed) Text(stringResource(R.string.deck_resumed))
+        if (showResumed && current != null) Text(stringResource(R.string.deck_resumed))
         if (state.gone > 0) {
             Text(
                 pluralStringResource(R.plurals.deck_gone, state.gone, state.gone),
@@ -218,6 +220,7 @@ private fun Summary(
         )
     }
     EmptyState(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
         title =
             if (total == 0) {
                 stringResource(R.string.deck_empty)

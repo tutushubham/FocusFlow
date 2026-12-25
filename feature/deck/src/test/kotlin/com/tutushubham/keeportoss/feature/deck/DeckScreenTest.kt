@@ -176,6 +176,23 @@ class DeckScreenTest {
     }
 
     @Test
+    fun finishingStraightAfterResumingDropsTheResumeLabel() {
+        runBlocking { progress.save("Camera", media.version(), mapOf(1L to Decision.Keep, 2L to Decision.Keep)) }
+        show()
+        rule.mainClock.autoAdvance = false
+
+        tap("Keep this photo")
+        // Well inside the three seconds the label stays.
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.waitUntil(5_000) {
+            rule.mainClock.advanceTimeByFrame()
+            rule.onAllNodesWithText("All 3 reviewed").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        rule.onNodeWithText("Continuing where you left off").assertDoesNotExist()
+    }
+
+    @Test
     fun anItemRemovedElsewhereIsSkippedWithANotice() {
         show()
 
