@@ -5,7 +5,7 @@ Figma file: none (Starter plan is read-only); screen specs are markdown. Require
 ## Design language
 FocusFlow's blue seed (`#2060DF`) and shape scale on the factory's `designsystem` theme; system font; light and dark, no wallpaper colours. Keep and toss are always an icon plus a word, never colour alone (keep: check, "Keep"; toss: bin, "Toss"). Components come from `designsystem` (`EmptyState`, `ConfirmSheet`); the `disclosure` sheet is used before the permission request. Custom components, each with its reason: `AlbumCard` (cover, count, size, progress: no shared equivalent), `SwipeDeck` (the product's core gesture), `ReviewGrid` (cells with a mark overlay). The parts every screen shares are in `core:ui`: `BackBar`, `Loading`, `Failed`. Move any of them to `android-libs` when a second use appears.
 
-Every screen: edge-to-edge with system-bar insets, layouts that follow the width they get, portrait and landscape, text up to 200 percent, touch targets 48dp or more, TalkBack labels, reduced motion replaces fling and fade with a short cross-fade, right-to-left mirrors layout but not photos, nor the deck, whose swipes do not mirror.
+Every screen: edge-to-edge with system-bar insets, window size classes (compact, medium, expanded) via `adaptive` and foldable hinge safety (neither built yet; layouts follow the width they get), portrait and landscape, text up to 200 percent, touch targets 48dp or more, TalkBack labels, reduced motion replaces fling and fade with a short cross-fade, right-to-left mirrors layout but not photos, nor the deck, whose swipes do not mirror.
 
 ## Flows
 ```mermaid
@@ -73,7 +73,7 @@ Back: Deck, Review and Settings go back one step; Albums exits. A deck left mid-
 ## Screen: Review (G5)
 **Purpose:** the last look before anything leaves the phone.
 **Layout:** top bar "Review", subtitle "38 items to toss · 412 MB". Grid (3 columns compact, up to 6 expanded), every cell with a check badge; tap puts it back to keep; long-press previews full size. Bottom bar: "Move 38 to trash" (primary); "Delete permanently" only in the overflow menu.
-**Wording:** under the header "Trashed items stay on your phone for about 30 days before they free space." Permanent delete uses `ConfirmSheet`: "Delete 38 items permanently? This frees about 412 MB and can't be undone." with "Delete permanently" and "Cancel".
+**Wording:** under the header "Trashed items stay on your phone for about 30 days before they free space." (hidden once the report of a move to the trash says it). Permanent delete uses `ConfirmSheet`: "Delete 38 items permanently? This frees about 412 MB and can't be undone." with "Delete permanently" and "Cancel".
 **States:**
 - All put back: primary reads "Nothing selected", disabled; "Back to deck".
 - Over the batch limit (2000): sent in batches; "Done in 2 steps" shown before the first system confirmation.
