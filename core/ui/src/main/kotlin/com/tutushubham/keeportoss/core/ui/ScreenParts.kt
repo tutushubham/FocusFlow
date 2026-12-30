@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -23,6 +24,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import io.github.tutushubham.designsystem.EmptyState
 
 /** Back, a one-line title, a [subtitle] that is read out when it changes, and what the screen adds at the end. */
@@ -80,3 +82,9 @@ fun Failed(
         Button(onClick = onRetry) { Text(stringResource(R.string.ui_retry)) }
     }
 }
+
+/** The one height of the app's action buttons; taller only when large text needs it. */
+val ActionHeight = 56.dp
+
+/** A button that fills its column, so buttons stacked together are the same size. */
+fun Modifier.wideAction(): Modifier = fillMaxWidth().heightIn(min = ActionHeight)

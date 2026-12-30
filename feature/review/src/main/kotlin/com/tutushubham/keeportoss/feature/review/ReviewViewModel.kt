@@ -21,6 +21,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -32,6 +35,9 @@ data class Cell(
     val item: MediaItem,
     /** Still to be tossed. */
     val ticked: Boolean,
+    /** The album the mark is saved under. */
+    val albumId: String = "",
+    val albumName: String? = null,
 )
 
 /** What a removal really did, as checked afterwards. */
@@ -59,11 +65,14 @@ sealed interface ReviewState {
         /** A system dialog to launch, once. */
         val request: PendingIntent? = null,
         val report: Report? = null,
+        /** Every album's marks, shown album by album. */
+        val allAlbums: Boolean = false,
     ) : ReviewState {
         val ticked: List<MediaItem> get() = cells.filter { it.ticked }.map { it.item }
     }
 }
 
+/** One album's marks, or with no albumId every album that has any. */
 @HiltViewModel
 class ReviewViewModel
     @Inject
@@ -74,7 +83,8 @@ class ReviewViewModel
         private val safety: Safety,
         private val remover: MediaRemover,
     ) : ViewModel() {
-        private val albumId: String = saved["albumId"] ?: ""
+        /** Null for every album. "" is an album too: the items in no folder. */
+        private val only: String? = saved["albumId"]
 
         private val mutable = MutableStateFlow<ReviewState>(ReviewState.Loading)
         val state: StateFlow<ReviewState> = mutable.asStateFlow()
@@ -82,8 +92,11 @@ class ReviewViewModel
         private val lock = Mutex()
         private var reading: Job? = null
         private var version = ""
-        private var decisions = emptyMap<Long, Decision>()
-        private var items = emptyList<MediaItem>()
+
+        /** By album id, as saved. */
+        private var decisions = emptyMap<String, Map<Long, Decision>>()
+        private var items = emptyMap<String, List<MediaItem>>()
+        private var names = emptyMap<String, String?>()
 
         /** Marked when this screen first saw them: a cell put back to keep stays, so it can be ticked again. */
         private var listed = emptySet<Long>()
@@ -97,14 +110,29 @@ class ReviewViewModel
             reading?.cancel()
             mutable.value = ReviewState.Loading
             listed = emptySet()
+            items = emptyMap()
             reading =
                 viewModelScope.launch {
                     failingSafely {
                         check(media.access() != MediaAccess.None)
                         version = media.version()
-                        decisions = progress.load(albumId, version)
-                        media
-                            .items(albumId)
+                        decisions =
+                            if (only != null) {
+                                mapOf(only to progress.load(only, version))
+                            } else {
+                                progress.all(version).first().filterValues { Decision.Toss in it.values }
+                            }
+                        // In the albums list's own order, newest first; an album no longer listed comes last.
+                        val albums = if (only == null) media.albums().first() else emptyList()
+                        names = albums.associate { it.id to it.name }
+                        val order = albums.map { it.id }
+                        val wanted =
+                            decisions.keys.sortedBy { id -> order.indexOf(id).takeIf { it >= 0 } ?: order.size }
+                        if (wanted.isEmpty()) {
+                            mutable.value = ReviewState.Open(emptyList(), allAlbums = true)
+                            return@launch
+                        }
+                        combine(wanted.map { id -> media.items(id).map { id to it } }) { it.toMap() }
                             .catch { mutable.value = ReviewState.Failed }
                             .collect {
                                 // MediaStore was rebuilt: the ids in hand may name other files now.
@@ -114,16 +142,22 @@ class ReviewViewModel
                 }
         }
 
-        private suspend fun show(newItems: List<MediaItem>) {
-            val present = newItems.mapTo(HashSet()) { it.id }
-            forgetGone(present, waiting = (mutable.value as? ReviewState.Open)?.waiting == true)
+        private suspend fun show(newItems: Map<String, List<MediaItem>>) {
+            val present = newItems.values.flatten().mapTo(HashSet()) { it.id }
+            forgetGone(newItems, waiting = (mutable.value as? ReviewState.Open)?.waiting == true)
             // Read after the save above, not before it: a removal may have been tapped meanwhile.
             val open = mutable.value as? ReviewState.Open
             // While the dialog is up, what disappears is being removed by it; the report covers that.
             val gone = if (open == null || open.waiting) 0 else open.cells.count { it.item.id !in present }
             items = newItems
-            listed = listed + newItems.map { it.id }.filter { decisions[it] == Decision.Toss }
-            mutable.value = (open ?: ReviewState.Open(emptyList())).copy(cells = cells(), gone = (open?.gone ?: 0) + gone)
+            listed =
+                listed +
+                newItems.flatMap { (albumId, inAlbum) ->
+                    inAlbum.map { it.id }.filter { decisions[albumId]?.get(it) == Decision.Toss }
+                }
+            mutable.value =
+                (open ?: ReviewState.Open(emptyList(), allAlbums = only == null))
+                    .copy(cells = cells(), gone = (open?.gone ?: 0) + gone)
         }
 
         /**
@@ -132,20 +166,25 @@ class ReviewViewModel
          * selection, missing may only mean not selected.
          */
         private suspend fun forgetGone(
-            present: Set<Long>,
+            newItems: Map<String, List<MediaItem>>,
             waiting: Boolean,
         ) {
             if (waiting || media.access() != MediaAccess.Full) return
-            val stale = decisions.filter { it.value == Decision.Toss && it.key !in present }.keys
-            if (stale.isEmpty()) return
-            decisions = decisions - stale
-            saveQuietly()
+            newItems.forEach { (albumId, inAlbum) ->
+                val present = inAlbum.mapTo(HashSet()) { it.id }
+                val marks = decisions[albumId].orEmpty()
+                val stale = marks.filter { it.value == Decision.Toss && it.key !in present }.keys
+                if (stale.isNotEmpty()) {
+                    decisions = decisions + (albumId to marks - stale)
+                    saveQuietly(albumId)
+                }
+            }
         }
 
         /** For forgetting gone items: a failed write must neither hide a report nor stop following the album. */
-        private suspend fun saveQuietly() {
+        private suspend fun saveQuietly(albumId: String) {
             try {
-                progress.save(albumId, version, decisions)
+                progress.save(albumId, version, decisions[albumId].orEmpty())
             } catch (e: CancellationException) {
                 throw e
             } catch (
@@ -154,7 +193,13 @@ class ReviewViewModel
             }
         }
 
-        private fun cells(): List<Cell> = items.filter { it.id in listed }.map { Cell(it, decisions[it.id] == Decision.Toss) }
+        /** Album by album, in the order they were asked for. */
+        private fun cells(): List<Cell> =
+            items.flatMap { (albumId, inAlbum) ->
+                inAlbum.filter { it.id in listed }.map {
+                    Cell(it, decisions[albumId]?.get(it.id) == Decision.Toss, albumId, names[albumId])
+                }
+            }
 
         /**
          * Puts an item back to keep, or marks it again. The screen changes before anything suspends, so a removal
@@ -162,12 +207,15 @@ class ReviewViewModel
          */
         fun toggle(id: Long) {
             val open = mutable.value as? ReviewState.Open ?: return
+            val albumId = open.cells.firstOrNull { it.item.id == id }?.albumId ?: return
             if (open.waiting || id !in listed) return
-            decisions = decisions + (id to if (decisions[id] == Decision.Toss) Decision.Keep else Decision.Toss)
+            val marks = decisions[albumId].orEmpty()
+            val decision = if (marks[id] == Decision.Toss) Decision.Keep else Decision.Toss
+            decisions = decisions + (albumId to marks + (id to decision))
             mutable.value = open.copy(cells = cells(), report = null, gone = 0)
             viewModelScope.launch {
                 // Whatever is current by the time it is this save's turn, so a late one never writes an old set.
-                lock.withLock { failingSafely { progress.save(albumId, version, decisions) } }
+                lock.withLock { failingSafely { progress.save(albumId, version, decisions[albumId].orEmpty()) } }
             }
         }
 
@@ -208,9 +256,10 @@ class ReviewViewModel
             val gone = (outcome.removed + outcome.missing).toSet()
             val goneIds = chosen.filter { it.uri in gone }.mapTo(HashSet()) { it.id }
             listed = listed - goneIds
-            items = items.filterNot { it.id in goneIds }
+            items = items.mapValues { (_, inAlbum) -> inAlbum.filterNot { it.id in goneIds } }
             // Forgotten, so a photo restored from the trash is not still marked.
-            decisions = decisions - goneIds
+            val changed = decisions.filterValues { marks -> marks.keys.any { it in goneIds } }.keys
+            decisions = decisions.mapValues { (_, marks) -> marks - goneIds }
             val report =
                 Report(
                     kind = outcome.kind,
@@ -221,7 +270,7 @@ class ReviewViewModel
                     bytes = outcome.removedBytes,
                 )
             // A failed save must not hide what was removed: at worst a restored photo is still marked.
-            saveQuietly()
+            changed.forEach { saveQuietly(it) }
             update { it.copy(cells = cells(), report = report) }
         }
 

@@ -18,6 +18,8 @@ flowchart TD
   P -- denied --> D[Denied state: ask again or App Info]
   B -- granted --> K[Deck]
   K --> R[Review]
+  L -- marks anywhere --> R2[Review, every album]
+  R2 -- confirm --> S
   R -- confirm --> S[System confirmation]
   S -- confirmed --> Z[Report above the grid]
   S -- cancelled --> R
@@ -41,7 +43,7 @@ Back: Deck, Review and Settings go back one step; Albums exits. A deck left mid-
 
 ## Screen: Albums (G2)
 **Purpose:** choose an album; see progress.
-**Layout:** top bar "Albums" with a settings action. Compact: one column; medium and expanded: grid of 2 to 4 columns by width. Each `AlbumCard`: cover, name, "1,204 items · 3.4 GB", progress bar with "312 of 1,204 reviewed" ("Not started" at zero). A finished album shows "All reviewed"; tapping it opens the deck's summary, which offers "Start over".
+**Layout:** top bar "Albums" with a settings action. A "Sort" button under the title offers Newest (default), Total size, Item count and Average item size, the largest first; the choice is kept. Compact: one column; medium and expanded: grid of 2 to 4 columns by width. Each `AlbumCard`: cover, name, "1,204 items · 3.4 GB", progress bar with "312 of 1,204 reviewed" ("Not started" at zero). A finished album shows "All reviewed"; tapping it opens the deck's summary, which offers "Start over". An album with marks shows "7 marked to toss", and sorted by average item size each card also shows "2.8 MB each on average". While anything is marked, a full-width button under the list reads "Review 38 marked · 412 MB" and opens Review for every album.
 **States:**
 - Loading: a spinner; TalkBack "Loading albums".
 - Empty: `EmptyState` "No photos found. Photos you take will show up here."
@@ -55,15 +57,15 @@ Back: Deck, Review and Settings go back one step; Albums exits. A deck left mid-
 
 ## Screen: Deck (G3, G4)
 **Purpose:** decide one photo or video at a time.
-**Layout:** top bar: back, album name, "42 of 1,204". Centre: the current item filling the space, the next peeking beneath. Bottom row: Toss (bin, "Toss"), Undo (icon and "Undo", always visible), Keep (check, "Keep"); below, text button "Review (7 to toss)", disabled at zero. Wide and short: buttons at the sides.
-**Gesture:** swipe left toss, right keep; a tinted edge plus the word "Toss" or "Keep" appears while dragging; release past 40 percent of the width commits, otherwise springs back. Buttons do the same with the same animation, so swipe is never the only way. Vertical drags do nothing. A committed card is felt once, unless haptics are off in Settings.
+**Layout:** top bar: back, album name, "42 of 1,204". Centre: the current item filling the space, the next peeking beneath. A photo is decoded from the file at the size of the card, so it is sharp; a video's poster is the system thumbnail. Bottom row: Toss (bin, "Toss"), Undo (icon and "Undo", always visible), Keep (check, "Keep"); below, "Review (7 to toss)" across the width, disabled at zero. Toss, Undo and Keep are the same size. Wide and short: buttons at the sides, all one width.
+**Gesture:** swipe left toss, right keep; a tinted edge plus the word "Toss" or "Keep" appears while dragging; release past 30 percent of the width commits, as does a flick in that direction; otherwise, or flicked back, it springs back. The card leaves in under 0.2 seconds while the one beneath grows into place. Buttons do the same with the same animation, so swipe is never the only way. Vertical drags do nothing. A committed card is felt once, unless haptics are off in Settings.
 **Wording:** counter "42 of 1,204"; the last decision shows as "Tossed. 41 left"; nothing here says "deleted".
 **States:**
 - Loading item: a spinner on the card, never a blank card.
 - Video (a reel inside the card): the top card plays by itself, muted, and loops; the whole frame is shown, not cropped; poster until the first frame. Tap turns sound on or off, and the choice holds for the videos that follow; press and hold pauses. Buttons: pause/play bottom left, sound bottom right; a thin progress bar along the bottom. It keeps playing while dragged. Muted, other audio keeps playing. With animations off nothing autoplays. Leaving the app stops it.
 - Item gone (removed by another app): skipped with the notice "1 item is gone and was skipped", which stays until the next decision. An item removed in Review is not announced.
 - Undo: reverses the last decision of this session and returns that item; disabled at the start.
-- End of album: summary card "All 1,204 reviewed. 38 marked to toss." with "Review" and "Back to albums"; at zero marked: "Nothing marked to toss." and "Back to albums". "Undo" stays while there is something to undo. "Start over" forgets every choice in the album, marks included, after a `ConfirmSheet` that says no photo or video is removed.
+- End of album: a column of equally sized buttons under the summary card "All 1,204 reviewed. 38 marked to toss." with "Review" and "Back to albums"; at zero marked: "Nothing marked to toss." and "Back to albums". "Undo" stays while there is something to undo. "Start over" forgets every choice in the album, marks included, after a `ConfirmSheet` that says no photo or video is removed.
 - Resume: reopening continues at the first undecided item, label "Continuing where you left off" for 3 seconds; not on a finished album.
 - Process death: position and marks restored from storage.
 - Unreadable item: card "Can't open this item"; Keep and Toss still work.
@@ -71,7 +73,7 @@ Back: Deck, Review and Settings go back one step; Albums exits. A deck left mid-
 **Acceptance:** Review's set equals what the user tossed minus undos; every decision persists before the next card shows, also when the screen closes while the card is still leaving.
 
 ## Screen: Review (G5)
-**Purpose:** the last look before anything leaves the phone.
+**Purpose:** the last look before anything leaves the phone. From a deck it covers that album; from Albums, every album with marks, each under a header "Camera · 7 to toss", and "Back to deck" reads "Back to albums".
 **Layout:** top bar "Review", subtitle "38 items to toss · 412 MB". Grid (3 columns compact, up to 6 expanded), every cell with a check badge; tap puts it back to keep; long-press previews full size. Bottom bar: "Move 38 to trash" (primary); "Delete permanently" only in the overflow menu.
 **Wording:** under the header "Trashed items stay on your phone for about 30 days before they free space." (hidden once the report of a move to the trash says it). Permanent delete uses `ConfirmSheet`: "Delete 38 items permanently? This frees about 412 MB and can't be undone." with "Delete permanently" and "Cancel".
 **States:**
@@ -98,7 +100,7 @@ Back: Deck, Review and Settings go back one step; Albums exits. A deck left mid-
 Theme and "Vibrate on swipe", then the line "Keep or Toss uses no network and no account." The app's own screen, not the `settings` library's: that one adds Sound, Help and About, which have nothing behind them here yet.
 
 ## Open assumptions and questions
-- The 40 percent commit threshold and the 3-second resume label are starting values; tune on the phone.
+- The 30 percent commit threshold, the flick speed and the 3-second resume label are starting values; tune on the phone.
 - The 2000-item batch limit and the 30-day trash lifetime are platform facts to verify on the device; the app promises neither as fixed.
 - Whether Albums can offer "add more photos" under selected-photos access depends on the platform; the engineer reports what the device does.
 - Videos are in v1 (framing record); if playback grows the deck card, the engineer may split it.

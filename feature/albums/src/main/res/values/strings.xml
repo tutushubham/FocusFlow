@@ -24,4 +24,18 @@
     <string name="access_denied_reason">Keep or Toss needs photo access to show your albums.</string>
     <string name="access_limited">Showing only the photos you selected. Allow all photos to see every album.</string>
     <string name="access_change">Change</string>
+    <string name="albums_sort">Sort: %1$s</string>
+    <string name="sort_newest">Newest</string>
+    <string name="sort_total_size">Total size</string>
+    <string name="sort_item_count">Item count</string>
+    <string name="sort_item_size">Average item size</string>
+    <string name="album_each">%1$s each on average</string>
+    <plurals name="album_marked">
+        <item quantity="one">%1$,d marked to toss</item>
+        <item quantity="other">%1$,d marked to toss</item>
+    </plurals>
+    <plurals name="albums_review_all">
+        <item quantity="one">Review %1$,d marked · %2$s</item>
+        <item quantity="other">Review %1$,d marked · %2$s</item>
+    </plurals>
 </resources>

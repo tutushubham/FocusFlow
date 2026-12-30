@@ -3,7 +3,9 @@ package com.tutushubham.keeportoss.feature.deck
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -16,8 +18,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -43,6 +47,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -57,6 +63,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.tutushubham.keeportoss.core.decisions.Decision
+import com.tutushubham.keeportoss.core.ui.ActionHeight
 import com.tutushubham.keeportoss.core.ui.Thumbnail
 import com.tutushubham.keeportoss.core.ui.rememberThumbnail
 import io.github.tutushubham.designsystem.DsTokens
@@ -119,7 +126,9 @@ internal fun SwipeDeck(
                     fade.animateTo(0f)
                 } else {
                     val target = if (decision == Decision.Keep) width * 1.2f else -width * 1.2f
-                    animate(offset, target) { value, _ -> offset = value }
+                    animate(offset, target, animationSpec = tween(FLY_MILLIS, easing = FastOutLinearInEasing)) { value, _ ->
+                        offset = value
+                    }
                 }
             } finally {
                 // Also when the screen closes or rotates before the card is away.
@@ -140,7 +149,9 @@ internal fun SwipeDeck(
         }
     }
     val undo: @Composable (Modifier) -> Unit = {
-        FilledTonalButton(onClick = onUndo, modifier = it, enabled = canUndo && !leaving, contentPadding = ButtonPadding) {
+        // Ignored while a card leaves rather than disabled, so it does not flash on every swipe.
+        val press = { if (!leaving) onUndo() }
+        FilledTonalButton(onClick = press, modifier = it, enabled = canUndo, contentPadding = ButtonPadding) {
             ButtonBody(R.drawable.ic_undo, R.string.deck_undo)
         }
     }
@@ -169,8 +180,10 @@ internal fun SwipeDeck(
                                     .fillMaxSize()
                                     .padding(bottom = PEEK)
                                     .graphicsLayer {
-                                        scaleX = NEXT_SCALE
-                                        translationY = PEEK.toPx()
+                                        // Grows into place as the top card is dragged away, so nothing jumps.
+                                        val away = (abs(offset) / (width * COMMIT)).coerceIn(0f, 1f)
+                                        scaleX = NEXT_SCALE + (1f - NEXT_SCALE) * away
+                                        translationY = PEEK.toPx() * (1f - away)
                                     }.clearAndSetSemantics {}
                             } else {
                                 Modifier
@@ -182,17 +195,21 @@ internal fun SwipeDeck(
                                         rotationZ = offset / width * TILT
                                         alpha = fade.value
                                     }.pointerInput(item.id) {
+                                        val velocity = VelocityTracker()
                                         detectHorizontalDragGestures(
-                                            onDragStart = { settling?.cancel() },
+                                            onDragStart = {
+                                                velocity.resetTracking()
+                                                settling?.cancel()
+                                            },
                                             onDragEnd = {
-                                                when {
-                                                    offset > size.width * COMMIT -> commit(Decision.Keep)
-                                                    offset < -size.width * COMMIT -> commit(Decision.Toss)
-                                                    else -> settle()
-                                                }
+                                                val flick = velocity.calculateVelocity().x
+                                                val decision =
+                                                    swipeDecision(offset, flick, size.width.toFloat(), FLICK.toPx())
+                                                if (decision != null) commit(decision) else settle()
                                             },
                                             onDragCancel = ::settle,
                                         ) { change, amount ->
+                                            velocity.addPointerInputChange(change)
                                             change.consume()
                                             if (!leaving) offset += amount
                                         }
@@ -234,20 +251,20 @@ internal fun SwipeDeck(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    toss(Modifier)
+                    toss(Modifier.width(SIDE_WIDTH).heightIn(min = ActionHeight))
                     card(Modifier.weight(1f))
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        undo(Modifier)
-                        keep(Modifier)
+                        undo(Modifier.width(SIDE_WIDTH).heightIn(min = ActionHeight))
+                        keep(Modifier.width(SIDE_WIDTH).heightIn(min = ActionHeight))
                     }
                 }
             } else {
                 Column(Modifier.fillMaxSize()) {
                     card(Modifier.fillMaxWidth().weight(1f))
                     Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        toss(Modifier.weight(1f))
-                        undo(Modifier.weight(1f))
-                        keep(Modifier.weight(1f))
+                        toss(Modifier.weight(1f).heightIn(min = ActionHeight))
+                        undo(Modifier.weight(1f).heightIn(min = ActionHeight))
+                        keep(Modifier.weight(1f).heightIn(min = ActionHeight))
                     }
                 }
             }
@@ -293,7 +310,8 @@ private fun Picture(
     val video = item.type == MediaType.Video
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val description = stringResource(if (video) R.string.deck_video else R.string.deck_photo)
-        when (val thumbnail = rememberThumbnail(item.uri, constraints.maxWidth, constraints.maxHeight)) {
+        val picture = rememberThumbnail(item.uri, constraints.maxWidth, constraints.maxHeight, original = !video)
+        when (val thumbnail = picture) {
             Thumbnail.Loading -> {
                 CircularProgressIndicator()
             }
@@ -320,6 +338,31 @@ internal const val CARD_TAG = "deck_card"
 private val ButtonPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
 private val PEEK = 12.dp
 private const val NEXT_SCALE = 0.94f
-private const val COMMIT = 0.4f
+private val SIDE_WIDTH = 112.dp
+
+/** Per second: faster than this is a flick, which decides by its direction. */
+private val FLICK = 600.dp
+private const val FLY_MILLIS = 180
+private const val COMMIT = 0.3f
 private const val HINT = 0.05f
 private const val TILT = 8f
+
+/**
+ * What letting go does: a flick decides the way it goes, unless it goes back against the drag, which returns the
+ * card, as does a slow release short of [COMMIT] of the width. Pixels, and pixels per second.
+ */
+internal fun swipeDecision(
+    offset: Float,
+    velocity: Float,
+    width: Float,
+    flick: Float,
+): Decision? {
+    val flicked = abs(velocity) >= flick && abs(offset) > width * HINT
+    val commits =
+        if (flicked) velocity > 0 == offset > 0 else abs(offset) > width * COMMIT && abs(velocity) < flick
+    return when {
+        !commits -> null
+        offset > 0 -> Decision.Keep
+        else -> Decision.Toss
+    }
+}
