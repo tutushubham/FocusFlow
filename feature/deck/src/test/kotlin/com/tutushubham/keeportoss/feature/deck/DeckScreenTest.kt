@@ -146,8 +146,10 @@ class DeckScreenTest {
         show()
 
         quickDragLeft(pause = 300)
-        rule.onNodeWithText("Review (0 to toss)").assertIsDisplayed()
-        assertEquals(emptyMap<Long, Decision>(), stored())
+        // Had the card left, it would be tossed and this tap ignored.
+        tap("Keep")
+        waitFor("2 of 3")
+        assertEquals(listOf(Decision.Keep), stored().values.toList())
 
         quickDragLeft(pause = 0)
         waitFor("Review (1 to toss)")
