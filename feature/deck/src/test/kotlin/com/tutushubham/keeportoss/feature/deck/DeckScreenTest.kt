@@ -130,6 +130,31 @@ class DeckScreenTest {
         assertEquals(emptyMap<Long, Decision>(), stored())
     }
 
+    /** A quick move to a quarter of the width, short of the commit distance, then [pause] before letting go. */
+    private fun quickDragLeft(pause: Long) {
+        rule.onNodeWithTag(CARD_TAG).performTouchInput {
+            down(center)
+            repeat(5) { moveBy(Offset(-width * 0.05f, 0f), delayMillis = 8) }
+            advanceEventTime(pause)
+            up()
+        }
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun aFlickTossesButADragHeldStillDoesNot() {
+        show()
+
+        quickDragLeft(pause = 300)
+        // Had the card left, it would be tossed and this tap ignored.
+        tap("Keep")
+        waitFor("2 of 3")
+        assertEquals(listOf(Decision.Keep), stored().values.toList())
+
+        quickDragLeft(pause = 0)
+        waitFor("Review (1 to toss)")
+    }
+
     @Test
     fun swipeLeftTosses() {
         show()

@@ -32,6 +32,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.lifecycle.SavedStateHandle
 import com.tutushubham.keeportoss.core.decisions.Decision
 import com.tutushubham.keeportoss.core.decisions.ProgressStore
+import io.github.tutushubham.media.MediaAccess
 import io.github.tutushubham.media.MediaRemover
 import io.github.tutushubham.media.RemovalKind
 import io.github.tutushubham.media.RemovalOutcome
@@ -370,5 +371,116 @@ class ReviewScreenTest {
         await { open.report != null }
 
         rule.onNodeWithText("Nothing was removed.").assertIsDisplayed()
+    }
+
+    /** Camera (1 and 2 marked), items in no folder (10 marked), and an album with nothing marked. */
+    private fun everyAlbum(): ReviewViewModel {
+        media.library.value =
+            mapOf("Camera" to items, "" to listOf(testMediaItem(10)), "Kept" to listOf(testMediaItem(20)))
+        runBlocking {
+            progress.save("", media.version(), mapOf(10L to Decision.Toss))
+            progress.save("Kept", media.version(), mapOf(20L to Decision.Keep))
+        }
+        val model = ReviewViewModel(SavedStateHandle(), media, progress, safety, remover)
+        rule.setContent {
+            val state by model.state.collectAsState()
+            ReviewContent(state, {}, model::load, model::toggle, model::remove)
+        }
+        await { model.state.value is ReviewState.Open }
+        return model
+    }
+
+    private fun stored(albumId: String) = runBlocking { progress.load(albumId, media.version()) }
+
+    @Test
+    fun everyAlbumsMarksAreReviewedTogetherUnderTheirNames() {
+        val model = everyAlbum()
+        val open = model.state.value as ReviewState.Open
+
+        assertEquals(setOf(1L, 2L, 10L), open.ticked.map { it.id }.toSet())
+        assertEquals(setOf("Camera", ""), open.cells.map { it.albumId }.toSet())
+        rule.onNodeWithText("Camera · 2 to toss").assertIsDisplayed()
+        rule.onNodeWithText("Move 3 to trash").assertIsDisplayed()
+    }
+
+    @Test
+    fun aPutBackItemIsSavedUnderItsOwnAlbumAndTheRestAreRemovedFromBoth() {
+        val model = everyAlbum()
+        val open = { model.state.value as ReviewState.Open }
+
+        model.toggle(1)
+        await { stored("Camera")[1L] == Decision.Keep }
+        assertEquals(mapOf(10L to Decision.Toss), stored(""))
+        model.remove(RemovalKind.Trash)
+        await { open().request != null }
+        model.answered(true)
+        await { open().report != null }
+
+        assertEquals(2, open().report!!.removed)
+        assertEquals(setOf(1L, 3L), ids())
+        assertEquals(
+            emptyList<Long>(),
+            media.library.value
+                .getValue("")
+                .map { it.id },
+        )
+        assertEquals(mapOf(1L to Decision.Keep, 3L to Decision.Keep), stored("Camera"))
+        assertEquals(emptyMap<Long, Decision>(), stored(""))
+        assertEquals(mapOf(20L to Decision.Keep), stored("Kept"))
+    }
+
+    @Test
+    fun cancellingKeepsEveryAlbumsMarks() {
+        val model = everyAlbum()
+        val open = { model.state.value as ReviewState.Open }
+
+        model.remove(RemovalKind.Trash)
+        await { open().request != null }
+        model.answered(false)
+        await { open().report != null }
+
+        assertEquals(3, open().ticked.size)
+        assertEquals(2, stored("Camera").values.count { it == Decision.Toss })
+        assertEquals(mapOf(10L to Decision.Toss), stored(""))
+    }
+
+    @Test
+    fun aMarkedItemRemovedElsewhereFromOneOfSeveralAlbumsIsDroppedAndForgotten() {
+        val model = everyAlbum()
+        val open = { model.state.value as ReviewState.Open }
+
+        media.library.value = media.library.value + ("" to emptyList())
+        await { open().gone == 1 }
+
+        assertEquals(setOf(1L, 2L), open().ticked.map { it.id }.toSet())
+        assertEquals(emptyMap<Long, Decision>(), stored(""))
+    }
+
+    @Test
+    fun withOnlySomePhotosVisibleEveryAlbumKeepsItsMarks() {
+        media.currentAccess = MediaAccess.Selected
+        runBlocking { progress.save("Elsewhere", media.version(), mapOf(99L to Decision.Toss)) }
+
+        everyAlbum()
+
+        assertEquals(mapOf(99L to Decision.Toss), stored("Elsewhere"))
+    }
+
+    @Test
+    fun deletingAcrossAlbumsSaysHowManyAndNeedsItsOwnConfirmation() {
+        val model = everyAlbum()
+        val open = { model.state.value as ReviewState.Open }
+
+        rule.onNodeWithContentDescription("More options").performClick()
+        rule.onNodeWithText("Delete permanently").performClick()
+        rule.onNodeWithText("They are in 2 albums.").assertIsDisplayed()
+        assertNull(open().request)
+        rule.onAllNodesWithText("Delete permanently").onLast().performClick()
+        await { open().request != null }
+        model.answered(true)
+        await { open().report != null }
+
+        assertEquals(RemovalKind.Delete, open().report!!.kind)
+        assertEquals(3, open().report!!.removed)
     }
 }

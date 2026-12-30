@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Card
@@ -23,6 +24,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,20 +43,27 @@ import io.github.tutushubham.media.Album
 internal fun AlbumGrid(
     albums: List<Album>,
     reviewed: Map<String, Int>,
+    marked: Map<String, Marked>,
+    sort: AlbumSort,
     onOpen: (id: String, title: String) -> Unit,
     header: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val columns = if (maxWidth < 600.dp) 1 else (maxWidth / 260.dp).toInt().coerceIn(2, 4)
+        // A new order is read from its top, not from wherever the first visible album moved to.
+        val grid = rememberSaveable(sort, saver = LazyGridState.Saver) { LazyGridState() }
         LazyVerticalGrid(
+            state = grid,
             columns = GridCells.Fixed(columns),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (header != null) item(span = { GridItemSpan(maxLineSpan) }) { header() }
-            items(albums, key = Album::id) { AlbumCard(it, reviewed[it.id] ?: 0, onOpen) }
+            items(albums.sortedFor(sort), key = Album::id) {
+                AlbumCard(it, reviewed[it.id] ?: 0, marked[it.id]?.count ?: 0, sort == AlbumSort.ItemSize, onOpen)
+            }
         }
     }
 }
@@ -64,6 +73,8 @@ internal fun AlbumGrid(
 private fun AlbumCard(
     album: Album,
     reviewed: Int,
+    marked: Int,
+    showAverage: Boolean,
     onOpen: (id: String, title: String) -> Unit,
 ) {
     val title = album.name ?: stringResource(R.string.album_unnamed)
@@ -82,6 +93,17 @@ private fun AlbumCard(
                     pluralStringResource(R.plurals.album_summary, album.count, album.count, size),
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                if (showAverage) {
+                    val each = Formatter.formatShortFileSize(LocalContext.current, album.averageBytes)
+                    Text(stringResource(R.string.album_each, each), style = MaterialTheme.typography.bodyMedium)
+                }
+                if (marked > 0) {
+                    Text(
+                        pluralStringResource(R.plurals.album_marked, marked, marked),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
                 Text(
                     when (done) {
                         0 -> stringResource(R.string.album_not_started)

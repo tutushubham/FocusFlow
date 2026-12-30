@@ -19,6 +19,9 @@ private object Routes {
     const val ALBUMS = "albums"
     const val SETTINGS = "settings"
     const val REVIEW = "review?albumId={albumId}"
+
+    /** Every album's marks: the review reads no albumId here. */
+    const val REVIEW_ALL = "review-all"
     const val DECK = "deck?albumId={albumId}&title={title}"
 }
 
@@ -47,6 +50,7 @@ fun RootNavHost(onboardingDone: Boolean) {
                         navController.navigate("deck?albumId=${Uri.encode(id)}&title=${Uri.encode(title)}")
                     }
                 },
+                onReviewAll = dropUnlessResumed { navController.navigate(Routes.REVIEW_ALL) },
             )
         }
         composable(
@@ -61,6 +65,9 @@ fun RootNavHost(onboardingDone: Boolean) {
             )
         }
         composable(Routes.REVIEW, arguments = listOf(navArgument("albumId") { defaultValue = "" })) {
+            ReviewScreen(onBack = dropUnlessResumed { navController.popBackStack() })
+        }
+        composable(Routes.REVIEW_ALL) {
             ReviewScreen(onBack = dropUnlessResumed { navController.popBackStack() })
         }
         composable(Routes.SETTINGS) {

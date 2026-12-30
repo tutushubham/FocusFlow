@@ -20,9 +20,9 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tutushubham.keeportoss.core.ui.BackBar
 import com.tutushubham.keeportoss.core.ui.Failed
 import com.tutushubham.keeportoss.core.ui.Loading
+import com.tutushubham.keeportoss.core.ui.wideAction
 import io.github.tutushubham.designsystem.ConfirmSheet
 import io.github.tutushubham.designsystem.EmptyState
 import io.github.tutushubham.media.MAX_ITEMS_PER_REQUEST
@@ -114,6 +115,13 @@ private fun TopBar(
     var menu by remember { mutableStateOf(false) }
     var confirming by rememberSaveable { mutableStateOf(false) }
     val ticked = open?.ticked.orEmpty()
+    val albums =
+        open
+            ?.cells
+            .orEmpty()
+            .filter { it.ticked }
+            .distinctBy { it.albumId }
+            .size
     val size = Formatter.formatShortFileSize(LocalContext.current, ticked.sumOf { it.bytes })
     val enabled = open != null && !open.waiting
     BackBar(
@@ -140,7 +148,11 @@ private fun TopBar(
     if (confirming && enabled && ticked.isNotEmpty()) {
         ConfirmSheet(
             verb = stringResource(R.string.review_delete),
-            summary = listOf(pluralStringResource(R.plurals.review_delete_summary, ticked.size, ticked.size, size)),
+            summary =
+                listOfNotNull(
+                    pluralStringResource(R.plurals.review_delete_summary, ticked.size, ticked.size, size),
+                    albums.takeIf { it > 1 }?.let { stringResource(R.string.review_delete_albums, it) },
+                ),
             onConfirm = {
                 confirming = false
                 onRemove(RemovalKind.Delete)
@@ -158,6 +170,7 @@ private fun OpenReview(
     onRemove: (RemovalKind) -> Unit,
 ) {
     val count = state.ticked.size
+    val back = if (state.allAlbums) R.string.review_back_to_albums else R.string.review_back_to_deck
     Column(Modifier.fillMaxSize()) {
         // Scrolls with the grid, so large text never squeezes the grid away.
         val header: @Composable () -> Unit = {
@@ -176,13 +189,14 @@ private fun OpenReview(
             EmptyState(
                 title = stringResource(R.string.review_empty_title),
                 reason = stringResource(R.string.review_empty_reason),
-                action = { Button(onClick = onBack) { Text(stringResource(R.string.review_back_to_deck)) } },
+                action = { Button(onClick = onBack) { Text(stringResource(back)) } },
             )
             return@Column
         }
         ReviewGrid(
             state.cells,
             enabled = !state.waiting,
+            grouped = state.allAlbums,
             onToggle = onToggle,
             modifier = Modifier.weight(1f),
             state = grid,
@@ -213,7 +227,7 @@ private fun OpenReview(
                 Button(
                     onClick = { onRemove(RemovalKind.Trash) },
                     enabled = count > 0,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.wideAction(),
                 ) {
                     Text(
                         if (count == 0) {
@@ -223,7 +237,11 @@ private fun OpenReview(
                         },
                     )
                 }
-                if (count == 0) TextButton(onClick = onBack) { Text(stringResource(R.string.review_back_to_deck)) }
+                if (count == 0) {
+                    OutlinedButton(onClick = onBack, modifier = Modifier.padding(top = 8.dp).wideAction()) {
+                        Text(stringResource(back))
+                    }
+                }
             }
         }
     }

@@ -2,6 +2,7 @@ package com.tutushubham.keeportoss.feature.albums
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tutushubham.keeportoss.core.decisions.Decision
 import com.tutushubham.keeportoss.core.decisions.ProgressStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.tutushubham.media.Album
@@ -23,6 +24,11 @@ import kotlinx.coroutines.flow.update
 import java.io.IOException
 import javax.inject.Inject
 
+data class Marked(
+    val count: Int,
+    val bytes: Long,
+)
+
 sealed interface AlbumsState {
     data object Loading : AlbumsState
 
@@ -30,6 +36,8 @@ sealed interface AlbumsState {
         val albums: List<Album>,
         /** Decided items by album id. */
         val reviewed: Map<String, Int> = emptyMap(),
+        /** Items marked to toss, by album id; only albums that have any. */
+        val marked: Map<String, Marked> = emptyMap(),
     ) : AlbumsState
 
     /** MediaStore did not answer. Not the same as an empty gallery. */
@@ -68,20 +76,28 @@ class AlbumsViewModel
          * Only decisions on items still there count: "All reviewed" must never cover one that was not seen. Every
          * album with decisions is read, listed or not: one whose items were all trashed is no longer listed.
          */
-        private suspend fun reviewed(decided: Map<String, Set<Long>>): Map<String, Int> =
-            decided
-                .filterValues { it.isNotEmpty() }
-                .mapValues { (albumId, ids) ->
-                    val present = media.items(albumId).first().mapTo(HashSet()) { it.id }
-                    if (media.access() == MediaAccess.Full && !present.containsAll(ids)) {
-                        // Tidying only: failing to write it must not replace the list with an error.
-                        try {
-                            progress.forgetMissing(albumId, media.version(), present)
-                        } catch (_: IOException) {
-                        }
+        private suspend fun loaded(
+            albums: List<Album>,
+            decisions: Map<String, Map<Long, Decision>>,
+        ): AlbumsState.Loaded {
+            val reviewed = mutableMapOf<String, Int>()
+            val marked = mutableMapOf<String, Marked>()
+            decisions.filterValues { it.isNotEmpty() }.forEach { (albumId, decided) ->
+                val items = media.items(albumId).first()
+                val present = items.mapTo(HashSet()) { it.id }
+                if (media.access() == MediaAccess.Full && !present.containsAll(decided.keys)) {
+                    // Tidying only: failing to write it must not replace the list with an error.
+                    try {
+                        progress.forgetMissing(albumId, media.version(), present)
+                    } catch (_: IOException) {
                     }
-                    ids.count { it in present }
                 }
+                reviewed[albumId] = decided.keys.count { it in present }
+                val tossed = items.filter { decided[it.id] == Decision.Toss }
+                if (tossed.isNotEmpty()) marked[albumId] = Marked(tossed.size, tossed.sumOf { it.bytes })
+            }
+            return AlbumsState.Loaded(albums, reviewed, marked)
+        }
 
         @OptIn(ExperimentalCoroutinesApi::class)
         private fun albums(): Flow<AlbumsState> =
@@ -89,7 +105,7 @@ class AlbumsViewModel
                 .albums()
                 // The version is read with every list: a MediaStore rebuilt meanwhile makes older decisions void.
                 .flatMapLatest { albums ->
-                    progress.decided(media.version()).mapLatest<_, AlbumsState> { AlbumsState.Loaded(albums, reviewed(it)) }
+                    progress.all(media.version()).mapLatest<_, AlbumsState> { loaded(albums, it) }
                 }
                 // Only after a failure: a re-read over a list keeps the list on screen.
                 .onStart {

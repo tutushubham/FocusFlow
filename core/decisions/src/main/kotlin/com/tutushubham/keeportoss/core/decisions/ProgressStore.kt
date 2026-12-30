@@ -48,14 +48,17 @@ class ProgressStore(
         }
     }
 
-    /** Decided item ids per album id, for the albums list. Some may be of items that have since gone. */
-    fun decided(version: String): Flow<Map<String, Set<Long>>> =
+    /**
+     * Decisions per album id, for the albums list and the review of every album. Some may be of items that have
+     * since gone.
+     */
+    fun all(version: String): Flow<Map<String, Map<Long, Decision>>> =
         store.data.map { preferences ->
             preferences
                 .asMap()
                 .entries
                 .filter { it.key.name.startsWith(PREFIX) }
-                .associate { it.key.name.removePrefix(PREFIX) to decode(it.value as? String, version).keys }
+                .associate { it.key.name.removePrefix(PREFIX) to decode(it.value as? String, version) }
         }
 
     private fun encode(

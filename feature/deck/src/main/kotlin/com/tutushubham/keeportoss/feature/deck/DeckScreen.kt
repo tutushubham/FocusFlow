@@ -2,10 +2,10 @@ package com.tutushubham.keeportoss.feature.deck
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -14,7 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,6 +38,7 @@ import com.tutushubham.keeportoss.core.decisions.Decision
 import com.tutushubham.keeportoss.core.ui.BackBar
 import com.tutushubham.keeportoss.core.ui.Failed
 import com.tutushubham.keeportoss.core.ui.Loading
+import com.tutushubham.keeportoss.core.ui.wideAction
 import io.github.tutushubham.designsystem.ConfirmSheet
 import io.github.tutushubham.designsystem.EmptyState
 import io.github.tutushubham.haptics.HapticEvent
@@ -130,7 +130,11 @@ private fun OpenDeck(
                 onUndo = onUndo,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onReview, enabled = deck.marked.isNotEmpty() && !leaving) {
+            FilledTonalButton(
+                onClick = onReview,
+                enabled = deck.marked.isNotEmpty() && !leaving,
+                modifier = Modifier.padding(vertical = 8.dp).wideAction(),
+            ) {
                 Text(stringResource(R.string.deck_review, deck.marked.size))
             }
         }
@@ -176,11 +180,25 @@ private fun Summary(
                 pluralStringResource(R.plurals.deck_marked, marked, marked)
             },
         action = {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
-                if (state.deck.canUndo) OutlinedButton(onClick = onUndo) { Text(stringResource(R.string.deck_undo)) }
-                if (marked > 0) Button(onClick = onReview) { Text(stringResource(R.string.deck_review_short)) }
-                FilledTonalButton(onClick = onBack) { Text(stringResource(R.string.deck_back_to_albums)) }
-                if (total > 0) TextButton(onClick = { confirming = true }) { Text(stringResource(R.string.deck_start_over)) }
+            Column(Modifier.widthIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (marked > 0) {
+                    Button(onClick = onReview, modifier = Modifier.wideAction()) {
+                        Text(stringResource(R.string.deck_review_short))
+                    }
+                }
+                FilledTonalButton(onClick = onBack, modifier = Modifier.wideAction()) {
+                    Text(stringResource(R.string.deck_back_to_albums))
+                }
+                if (state.deck.canUndo) {
+                    OutlinedButton(onClick = onUndo, modifier = Modifier.wideAction()) {
+                        Text(stringResource(R.string.deck_undo))
+                    }
+                }
+                if (total > 0) {
+                    OutlinedButton(onClick = { confirming = true }, modifier = Modifier.wideAction()) {
+                        Text(stringResource(R.string.deck_start_over))
+                    }
+                }
             }
         },
         // Scrolls, so large text on a short screen keeps every button in reach.

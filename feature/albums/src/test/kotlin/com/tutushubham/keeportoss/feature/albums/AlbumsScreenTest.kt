@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -85,6 +86,7 @@ class AlbumsScreenTest {
         ProgressStore(PreferenceDataStoreFactory.create { File(folder.root, "deck.preferences_pb") })
     }
     private var failures = 0
+    private var reviews = 0
 
     /** The fake gallery, failing its first [failures] reads. */
     private val source =
@@ -110,6 +112,7 @@ class AlbumsScreenTest {
                     AlbumsScreen(
                         onOpenSettings = {},
                         onOpenAlbum = { id, _ -> opened += id },
+                        onReviewAll = { reviews++ },
                         viewModel = remember { AlbumsViewModel(source, progress) },
                     )
                 }
@@ -373,5 +376,75 @@ class AlbumsScreenTest {
         awaitLoaded()
 
         assertEquals(marked, runBlocking { progress.load("Camera", "1") })
+    }
+
+    /** Newest first: Few (one large item), Many (three small), Big (two, the most bytes). */
+    private fun threeAlbums() {
+        media.library.value =
+            mapOf(
+                "Few" to listOf(testMediaItem(1, bytes = 5_000_000)),
+                "Many" to (2L..4L).map { testMediaItem(it, bytes = 1_000) },
+                "Big" to (5L..6L).map { testMediaItem(it, bytes = 4_000_000) },
+            )
+    }
+
+    /** Album names from the top of the screen down. */
+    private fun order() =
+        listOf("Few", "Many", "Big").sortedBy {
+            rule
+                .onNodeWithText(it)
+                .getUnclippedBoundsInRoot()
+                .top.value
+        }
+
+    private fun sortBy(label: Int) {
+        rule.onNodeWithText("Sort: ", substring = true).performClick()
+        rule.onAllNodesWithText(text(label)).onLast().performClick()
+        rule.waitForIdle()
+    }
+
+    // Tall enough for the lazy list to hold all three cards.
+    @Config(qualifiers = "h1000dp")
+    @Test
+    fun albumsSortBySizeCountAndItemSizeAndTheChoiceIsKept() {
+        threeAlbums()
+        showWithAccess()
+        val newest = order()
+
+        sortBy(R.string.sort_total_size)
+        assertEquals(listOf("Big", "Few", "Many"), order())
+        sortBy(R.string.sort_item_count)
+        assertEquals(listOf("Many", "Big", "Few"), order())
+        sortBy(R.string.sort_item_size)
+        assertEquals(listOf("Few", "Big", "Many"), order())
+        rule.onNodeWithText("5.0 MB each on average").assertIsDisplayed()
+        assertEquals(AlbumSort.ItemSize, SortChoice(app).sort)
+        sortBy(R.string.sort_newest)
+        assertEquals(newest, order())
+    }
+
+    @Test
+    fun marksFromSeveralAlbumsAreTotalledAndOpenOneReview() {
+        threeAlbums()
+        runBlocking {
+            progress.save("Few", "1", mapOf(1L to Decision.Toss))
+            progress.save("Many", "1", mapOf(2L to Decision.Toss, 3L to Decision.Toss, 4L to Decision.Keep))
+        }
+
+        showWithAccess()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Review 3 marked", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("2 marked to toss").assertIsDisplayed()
+        rule.onNodeWithText("Review 3 marked", substring = true).performClick()
+
+        assertEquals(1, reviews)
+    }
+
+    @Test
+    fun withNothingMarkedThereIsNoReviewButton() {
+        threeAlbums()
+
+        showWithAccess()
+
+        rule.onNodeWithText("Review ", substring = true).assertDoesNotExist()
     }
 }
