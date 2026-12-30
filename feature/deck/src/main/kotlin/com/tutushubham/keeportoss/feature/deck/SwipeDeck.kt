@@ -37,6 +37,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,6 +47,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
@@ -100,6 +103,7 @@ internal fun SwipeDeck(
     val reducedMotion = DsTokens.reducedMotion
     val fade = remember(current.id) { Animatable(1f) }
     var settling by remember { mutableStateOf<Job?>(null) }
+    var released by remember { mutableLongStateOf(0L) }
     // Read through derivedStateOf, so the card is not rebuilt for every pixel of a drag.
     val leaning by remember(current.id) {
         derivedStateOf {
@@ -195,14 +199,27 @@ internal fun SwipeDeck(
                                         rotationZ = offset / width * TILT
                                         alpha = fade.value
                                     }.pointerInput(item.id) {
+                                        // Seen before the drag detector below handles the release.
+                                        awaitPointerEventScope {
+                                            while (true) {
+                                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                                event.changes
+                                                    .firstOrNull { it.changedToUpIgnoreConsumed() }
+                                                    ?.let { released = it.uptimeMillis }
+                                            }
+                                        }
+                                    }.pointerInput(item.id) {
                                         val velocity = VelocityTracker()
+                                        var moved = 0L
                                         detectHorizontalDragGestures(
                                             onDragStart = {
                                                 velocity.resetTracking()
                                                 settling?.cancel()
                                             },
                                             onDragEnd = {
-                                                val flick = velocity.calculateVelocity().x
+                                                // Held still before letting go: no flick, however fast it got there.
+                                                val held = released - moved > HELD_MILLIS
+                                                val flick = if (held) 0f else velocity.calculateVelocity().x
                                                 val decision =
                                                     swipeDecision(offset, flick, size.width.toFloat(), FLICK.toPx())
                                                 if (decision != null) commit(decision) else settle()
@@ -210,6 +227,7 @@ internal fun SwipeDeck(
                                             onDragCancel = ::settle,
                                         ) { change, amount ->
                                             velocity.addPointerInputChange(change)
+                                            moved = change.uptimeMillis
                                             change.consume()
                                             if (!leaving) offset += amount
                                         }
@@ -343,6 +361,7 @@ private val SIDE_WIDTH = 112.dp
 /** Per second: faster than this is a flick, which decides by its direction. */
 private val FLICK = 600.dp
 private const val FLY_MILLIS = 180
+private const val HELD_MILLIS = 40
 private const val COMMIT = 0.3f
 private const val HINT = 0.05f
 private const val TILT = 8f

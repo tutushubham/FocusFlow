@@ -32,6 +32,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.lifecycle.SavedStateHandle
 import com.tutushubham.keeportoss.core.decisions.Decision
 import com.tutushubham.keeportoss.core.decisions.ProgressStore
+import io.github.tutushubham.media.MediaAccess
 import io.github.tutushubham.media.MediaRemover
 import io.github.tutushubham.media.RemovalKind
 import io.github.tutushubham.media.RemovalOutcome
@@ -441,5 +442,45 @@ class ReviewScreenTest {
         assertEquals(3, open().ticked.size)
         assertEquals(2, stored("Camera").values.count { it == Decision.Toss })
         assertEquals(mapOf(10L to Decision.Toss), stored(""))
+    }
+
+    @Test
+    fun aMarkedItemRemovedElsewhereFromOneOfSeveralAlbumsIsDroppedAndForgotten() {
+        val model = everyAlbum()
+        val open = { model.state.value as ReviewState.Open }
+
+        media.library.value = media.library.value + ("" to emptyList())
+        await { open().gone == 1 }
+
+        assertEquals(setOf(1L, 2L), open().ticked.map { it.id }.toSet())
+        assertEquals(emptyMap<Long, Decision>(), stored(""))
+    }
+
+    @Test
+    fun withOnlySomePhotosVisibleEveryAlbumKeepsItsMarks() {
+        media.currentAccess = MediaAccess.Selected
+        runBlocking { progress.save("Elsewhere", media.version(), mapOf(99L to Decision.Toss)) }
+
+        everyAlbum()
+
+        assertEquals(mapOf(99L to Decision.Toss), stored("Elsewhere"))
+    }
+
+    @Test
+    fun deletingAcrossAlbumsSaysHowManyAndNeedsItsOwnConfirmation() {
+        val model = everyAlbum()
+        val open = { model.state.value as ReviewState.Open }
+
+        rule.onNodeWithContentDescription("More options").performClick()
+        rule.onNodeWithText("Delete permanently").performClick()
+        rule.onNodeWithText("They are in 2 albums.").assertIsDisplayed()
+        assertNull(open().request)
+        rule.onAllNodesWithText("Delete permanently").onLast().performClick()
+        await { open().request != null }
+        model.answered(true)
+        await { open().report != null }
+
+        assertEquals(RemovalKind.Delete, open().report!!.kind)
+        assertEquals(3, open().report!!.removed)
     }
 }

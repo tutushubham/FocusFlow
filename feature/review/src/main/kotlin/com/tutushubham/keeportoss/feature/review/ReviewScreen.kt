@@ -115,6 +115,13 @@ private fun TopBar(
     var menu by remember { mutableStateOf(false) }
     var confirming by rememberSaveable { mutableStateOf(false) }
     val ticked = open?.ticked.orEmpty()
+    val albums =
+        open
+            ?.cells
+            .orEmpty()
+            .filter { it.ticked }
+            .distinctBy { it.albumId }
+            .size
     val size = Formatter.formatShortFileSize(LocalContext.current, ticked.sumOf { it.bytes })
     val enabled = open != null && !open.waiting
     BackBar(
@@ -141,7 +148,11 @@ private fun TopBar(
     if (confirming && enabled && ticked.isNotEmpty()) {
         ConfirmSheet(
             verb = stringResource(R.string.review_delete),
-            summary = listOf(pluralStringResource(R.plurals.review_delete_summary, ticked.size, ticked.size, size)),
+            summary =
+                listOfNotNull(
+                    pluralStringResource(R.plurals.review_delete_summary, ticked.size, ticked.size, size),
+                    albums.takeIf { it > 1 }?.let { stringResource(R.string.review_delete_albums, it) },
+                ),
             onConfirm = {
                 confirming = false
                 onRemove(RemovalKind.Delete)

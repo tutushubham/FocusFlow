@@ -8,7 +8,10 @@ import android.os.CancellationSignal
 import android.util.Size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -41,8 +44,11 @@ fun rememberThumbnail(
     original: Boolean = false,
 ): Thumbnail {
     val resolver = LocalContext.current.contentResolver
+    // The same picture at a new size stays on screen while it is read again, rather than blinking to a spinner.
+    var shown by remember { mutableStateOf<Uri?>(null) }
     val thumbnail by produceState<Thumbnail>(Thumbnail.Loading, uri, width, height, original) {
-        value = Thumbnail.Loading
+        if (shown != uri) value = Thumbnail.Loading
+        shown = uri
         value =
             withContext(Dispatchers.IO) {
                 val full = if (original) runCatching { resolver.decode(uri, width, height) }.getOrNull() else null

@@ -193,13 +193,17 @@ class ReviewViewModel
             }
         }
 
-        /** Album by album, in the order they were asked for. */
+        /**
+         * Album by album, in the order they were asked for. Each album is read on its own, so an item being moved can
+         * be in two for a moment: it is listed once.
+         */
         private fun cells(): List<Cell> =
-            items.flatMap { (albumId, inAlbum) ->
-                inAlbum.filter { it.id in listed }.map {
-                    Cell(it, decisions[albumId]?.get(it.id) == Decision.Toss, albumId, names[albumId])
-                }
-            }
+            items
+                .flatMap { (albumId, inAlbum) ->
+                    inAlbum.filter { it.id in listed }.map {
+                        Cell(it, decisions[albumId]?.get(it.id) == Decision.Toss, albumId, names[albumId])
+                    }
+                }.distinctBy { it.item.id }
 
         /**
          * Puts an item back to keep, or marks it again. The screen changes before anything suspends, so a removal
