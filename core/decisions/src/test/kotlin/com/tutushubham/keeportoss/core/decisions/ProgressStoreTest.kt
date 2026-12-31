@@ -61,4 +61,19 @@ class ProgressStoreTest {
             store.save("camera", "v1", mapOf(1L to Decision.Toss))
             assertEquals(mapOf(1L to Decision.Toss), store.load("camera", "v1"))
         }
+
+    @Test
+    fun choicesFromAnotherGalleryVersionAreDroppedOnce() =
+        runTest {
+            val store =
+                ProgressStore.open(CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))) {
+                    file
+                }
+            store.save("camera", "old", mapOf(1L to Decision.Toss))
+            store.save("other", "new", mapOf(2L to Decision.Keep))
+
+            assertEquals(true, store.dropStale("new"))
+            assertEquals(false, store.dropStale("new"))
+            assertEquals(mapOf(2L to Decision.Keep), store.load("other", "new"))
+        }
 }

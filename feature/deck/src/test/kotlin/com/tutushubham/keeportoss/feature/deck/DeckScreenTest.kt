@@ -299,16 +299,14 @@ class DeckScreenTest {
         waitFor("2 of 3")
         shown = false
         rule.waitForIdle()
-        // The review forgets the mark before this album hears of the removal.
+        // What the review does: the item leaves the gallery and its mark is forgotten.
+        media.library.value = mapOf("Camera" to (1L..3L).filter { it != first }.map { testMediaItem(it) })
         runBlocking { progress.save("Camera", media.version(), emptyMap()) }
 
         shown = true
         model.refresh()
         waitFor("1 of 2")
-        media.library.value = mapOf("Camera" to (1L..3L).filter { it != first }.map { testMediaItem(it) })
-        rule.waitForIdle()
 
-        rule.onNodeWithText("1 of 2").assertIsDisplayed()
         rule.onNodeWithText("1 item is gone and was skipped").assertDoesNotExist()
     }
 
@@ -399,5 +397,33 @@ class DeckScreenTest {
         fun left(label: String) = rule.onNodeWithText(label).getUnclippedBoundsInRoot().left
 
         assertTrue(left("Toss") < left("Keep"))
+    }
+
+    @Test
+    fun startedOverElsewhereEveryItemIsOfferedAgain() {
+        show()
+        tap("Toss")
+        waitFor("2 of 3")
+        tap("Keep")
+        waitFor("3 of 3")
+
+        runBlocking { progress.forget("Camera") }
+        model.refresh()
+
+        waitFor("1 of 3")
+        rule.onNodeWithText("Review (0 to toss)").assertIsDisplayed()
+    }
+
+    @Test
+    fun aPhotoRestoredAfterTheReviewIsOfferedAgain() {
+        show()
+        tap("Toss")
+        waitFor("2 of 3")
+
+        // Trashed and restored from the review: the mark is gone and the item is still there.
+        runBlocking { progress.save("Camera", media.version(), emptyMap()) }
+        model.refresh()
+
+        waitFor("1 of 3")
     }
 }

@@ -1,6 +1,9 @@
 package com.tutushubham.keeportoss.feature.review
 
 import android.app.PendingIntent
+import android.net.Uri
+import android.provider.MediaStore
+import androidx.core.net.toUri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -49,6 +52,9 @@ data class Report(
     val unknown: Int,
     val alreadyGone: Int,
     val bytes: Long,
+    /** Moved to the trash and not yet brought back. */
+    val restorable: List<Uri> = emptyList(),
+    val restored: Int = 0,
 )
 
 sealed interface ReviewState {
@@ -77,7 +83,7 @@ sealed interface ReviewState {
 class ReviewViewModel
     @Inject
     constructor(
-        saved: SavedStateHandle,
+        private val saved: SavedStateHandle,
         private val media: MediaSource,
         private val progress: ProgressStore,
         private val safety: Safety,
@@ -158,6 +164,73 @@ class ReviewViewModel
             mutable.value =
                 (open ?: ReviewState.Open(emptyList(), allAlbums = only == null))
                     .copy(cells = cells(), gone = (open?.gone ?: 0) + gone)
+            if (open == null) recover(present)
+        }
+
+        /**
+         * The app was closed behind the system dialog, so no answer is coming: what was asked for and is no longer in
+         * its album was removed. Only with access to everything, where missing means gone.
+         */
+        private fun recover(present: Set<Long>) {
+            val ids = saved.get<LongArray>(PENDING_IDS) ?: return
+            val bytes = saved.get<LongArray>(PENDING_BYTES)
+            val folders = saved.get<Array<String>>(PENDING_FOLDERS)
+            val folderOf = saved.get<IntArray>(PENDING_FOLDER_OF)
+            val kind = saved.get<String>(PENDING_KIND)?.let(RemovalKind::valueOf)
+            forgetPending()
+            if (bytes == null || folders == null || folderOf == null || kind == null) return
+            if (media.access() != MediaAccess.Full) return
+            val uris = ids.indices.map { "${folders[folderOf[it]]}/${ids[it]}".toUri() }
+            val (gone, here) = ids.indices.partition { ids[it] !in present }
+            // A card can be taken out meanwhile: missing from one is not proof of removal.
+            val (removed, unknown) = gone.partition { MediaStore.getVolumeName(uris[it]) in PHONE_VOLUMES }
+            val report =
+                Report(
+                    kind = kind,
+                    removed = removed.size,
+                    notRemoved = here.size,
+                    unknown = unknown.size,
+                    alreadyGone = 0,
+                    bytes = removed.sumOf { bytes[it] },
+                    restorable = if (kind == RemovalKind.Trash) removed.map { uris[it] } else emptyList(),
+                )
+            update { it.copy(report = report, gone = 0) }
+        }
+
+        /**
+         * Kept until the answer is in, in case the process ends while the dialog is up. Compact: saved state is
+         * small, and a folder's address is shared by its items.
+         */
+        private fun keepPending(
+            chosen: List<MediaItem>,
+            kind: RemovalKind,
+        ) {
+            val folders = chosen.map { it.uri.toString().substringBeforeLast('/') }
+            val distinct = folders.distinct()
+            val index = distinct.withIndex().associate { it.value to it.index }
+            saved[PENDING_IDS] = chosen.map { it.id }.toLongArray()
+            saved[PENDING_BYTES] = chosen.map { it.bytes }.toLongArray()
+            saved[PENDING_FOLDERS] = distinct.toTypedArray()
+            saved[PENDING_FOLDER_OF] = folders.map { index.getValue(it) }.toIntArray()
+            saved[PENDING_KIND] = kind.name
+        }
+
+        private fun forgetPending() {
+            listOf(PENDING_IDS, PENDING_BYTES, PENDING_FOLDERS, PENDING_FOLDER_OF, PENDING_KIND).forEach { saved.remove<Any>(it) }
+        }
+
+        /** The system brought back the first [count] items of the report's list. */
+        fun restored(count: Int) {
+            update { open ->
+                val report = open.report ?: return@update open
+                open.copy(
+                    report =
+                        report.copy(
+                            restorable = report.restorable.drop(count),
+                            restored = report.restored + count,
+                        ),
+                )
+            }
         }
 
         /**
@@ -223,6 +296,29 @@ class ReviewViewModel
             }
         }
 
+        /**
+         * Forgets every choice in the albums shown here, keeps and marks alike, so they can be gone through again.
+         * Removes nothing. [done] runs once that is saved.
+         */
+        fun startOver(done: () -> Unit) {
+            val open = mutable.value as? ReviewState.Open ?: return
+            if (open.waiting) return
+            // Inert from here: a tap on the old cells would save the album again.
+            mutable.value = open.copy(waiting = true, report = null, gone = 0)
+            reading?.cancel()
+            viewModelScope.launch {
+                lock.withLock {
+                    failingSafely {
+                        decisions.keys.forEach { progress.forget(it) }
+                        decisions = emptyMap()
+                        listed = emptySet()
+                        mutable.value = ReviewState.Open(emptyList(), allAlbums = only == null)
+                        done()
+                    }
+                }
+            }
+        }
+
         /** The user's confirming tap. A second one while the first is running does nothing. */
         fun remove(kind: RemovalKind) {
             val open = mutable.value as? ReviewState.Open ?: return
@@ -236,6 +332,7 @@ class ReviewViewModel
                         load()
                         return@launch
                     }
+                    keepPending(chosen, kind)
                     // Null when nothing was asked: the screen is only unlocked again.
                     val confirmation = safety.preview(FEATURE, chosen.map { it.uri.toString() }).confirm()
                     val outcome =
@@ -249,6 +346,7 @@ class ReviewViewModel
                         }
                     if (outcome != null) lock.withLock { finish(chosen, outcome) }
                 }
+                forgetPending()
                 update { it.copy(waiting = false, request = null) }
             }
         }
@@ -272,6 +370,7 @@ class ReviewViewModel
                     unknown = outcome.unknown.size,
                     alreadyGone = outcome.missing.size,
                     bytes = outcome.removedBytes,
+                    restorable = if (outcome.kind == RemovalKind.Trash) outcome.removed.toList() else emptyList(),
                 )
             // A failed save must not hide what was removed: at worst a restored photo is still marked.
             changed.forEach { saveQuietly(it) }
@@ -309,5 +408,11 @@ class ReviewViewModel
 
         private companion object {
             val FEATURE = FeatureId("review")
+            const val PENDING_IDS = "pendingIds"
+            const val PENDING_FOLDERS = "pendingFolders"
+            const val PENDING_FOLDER_OF = "pendingFolderOf"
+            val PHONE_VOLUMES = setOf(MediaStore.VOLUME_EXTERNAL_PRIMARY, MediaStore.VOLUME_EXTERNAL)
+            const val PENDING_BYTES = "pendingBytes"
+            const val PENDING_KIND = "pendingKind"
         }
     }

@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -134,8 +135,14 @@ class DeckViewModel
                     val open = mutable.value as? DeckState.Open ?: return@withLock
                     runCatchingRead {
                         val stored = progress.load(albumId, version)
-                        if (stored != open.deck.decisions) {
-                            mutable.value = open.copy(deck = open.deck.withSaved(stored), last = null)
+                        if (open.deck.decisions.isNotEmpty() && !progress.hasRecord(albumId)) {
+                            // Started over in Review: those items are undecided again, not removed.
+                            load()
+                        } else if (stored != open.deck.decisions) {
+                            // Read afresh: what Review removed may have been restored since.
+                            val items = media.items(albumId).first().associateBy { it.id }
+                            val deck = open.deck.withSaved(stored).withItems(items.keys.toList())
+                            mutable.value = open.copy(deck = deck, items = items, last = null)
                         }
                     }
                 }

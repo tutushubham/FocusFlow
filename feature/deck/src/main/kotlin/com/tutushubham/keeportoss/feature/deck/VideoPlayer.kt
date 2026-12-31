@@ -50,7 +50,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import io.github.tutushubham.designsystem.DsTokens
 import kotlinx.coroutines.delay
+
+/** A video on its own, outside the deck: muted until asked, like a card. */
+@Composable
+fun VideoPreview(uri: Uri) {
+    var sound by remember { mutableStateOf(false) }
+    VideoPlayer(uri, autoplay = !DsTokens.reducedMotion, sound) { sound = it }
+}
 
 /**
  * A reel inside the card: [uri] starts by itself (unless [autoplay] is off) and loops. A tap turns [sound] on or
@@ -238,6 +246,8 @@ internal fun VideoPlayer(
                 color = MaterialTheme.colorScheme.inverseOnSurface,
             )
         }
+        // Nothing to control when it cannot play.
+        if (failed) return@Box
         ControlButton(
             icon = if (paused) R.drawable.ic_play else R.drawable.ic_pause,
             label = if (paused) R.string.deck_play else R.string.deck_pause,

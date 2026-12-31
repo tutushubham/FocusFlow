@@ -36,4 +36,6 @@
         <item quantity="one">%1$,d reviewed</item>
         <item quantity="other">All %1$,d reviewed</item>
     </plurals>
+    <string name="deck_zoom">Look closer</string>
+    <string name="deck_more">More options</string>
 </resources>

@@ -1,6 +1,8 @@
 package com.tutushubham.keeportoss.feature.review
 
 import android.app.Activity
+import android.net.Uri
+import android.provider.MediaStore
 import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -13,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -23,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,6 +61,7 @@ import com.tutushubham.keeportoss.core.ui.R as UiR
 @Composable
 fun ReviewScreen(
     onBack: () -> Unit,
+    video: @Composable (Uri) -> Unit = {},
     viewModel: ReviewViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -71,7 +77,35 @@ fun ReviewScreen(
                 .onFailure { viewModel.answered(false) }
         }
     }
-    ReviewContent(state, onBack, viewModel::load, viewModel::toggle, viewModel::remove)
+    val resolver = LocalContext.current.contentResolver
+    var asked by rememberSaveable { mutableStateOf(0) }
+    val restorer =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+            if (it.resultCode == Activity.RESULT_OK) viewModel.restored(asked)
+            asked = 0
+        }
+    val restore: (List<Uri>) -> Unit = { uris ->
+        // One dialog at a time: a second tap must not count the same items twice.
+        if (asked == 0) {
+            val batch = uris.take(MAX_ITEMS_PER_REQUEST)
+            asked = batch.size
+            // Fails if an item has since left the trash: nothing changes.
+            runCatching {
+                val intent = MediaStore.createTrashRequest(resolver, batch, false)
+                restorer.launch(IntentSenderRequest.Builder(intent.intentSender).build())
+            }.onFailure { asked = 0 }
+        }
+    }
+    ReviewContent(
+        state,
+        onBack,
+        viewModel::load,
+        viewModel::toggle,
+        viewModel::remove,
+        restore,
+        video,
+        onStartOver = { viewModel.startOver(onBack) },
+    )
 }
 
 @Composable
@@ -81,6 +115,9 @@ internal fun ReviewContent(
     onRetry: () -> Unit,
     onToggle: (Long) -> Unit,
     onRemove: (RemovalKind) -> Unit,
+    onRestore: (List<Uri>) -> Unit = {},
+    video: @Composable (Uri) -> Unit = {},
+    onStartOver: () -> Unit = {},
 ) {
     val open = state as? ReviewState.Open
     val waiting = open?.waiting == true
@@ -88,7 +125,7 @@ internal fun ReviewContent(
     BackHandler(enabled = waiting) {}
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.safeDrawingPadding().fillMaxSize()) {
-            TopBar(open, onBack, onRemove)
+            TopBar(open, onBack, onRemove, onStartOver)
             when (state) {
                 ReviewState.Loading -> {
                     Loading(stringResource(R.string.review_loading))
@@ -99,7 +136,7 @@ internal fun ReviewContent(
                 }
 
                 is ReviewState.Open -> {
-                    OpenReview(state, onBack, onToggle, onRemove)
+                    OpenReview(state, onBack, onToggle, onRemove, onRestore, video)
                 }
             }
         }
@@ -111,9 +148,11 @@ private fun TopBar(
     open: ReviewState.Open?,
     onBack: () -> Unit,
     onRemove: (RemovalKind) -> Unit,
+    onStartOver: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     var confirming by rememberSaveable { mutableStateOf(false) }
+    var startingOver by rememberSaveable { mutableStateOf(false) }
     val ticked = open?.ticked.orEmpty()
     val albums =
         open
@@ -131,19 +170,39 @@ private fun TopBar(
         subtitle = open?.let { pluralStringResource(R.plurals.review_subtitle, ticked.size, ticked.size, size) },
     ) {
         Box {
-            IconButton(onClick = { menu = true }, enabled = enabled && ticked.isNotEmpty()) {
-                Icon(painterResource(R.drawable.ic_more), contentDescription = stringResource(R.string.review_more))
+            IconButton(onClick = { menu = true }, enabled = enabled && !open?.cells.isNullOrEmpty()) {
+                Icon(painterResource(UiR.drawable.ic_more), contentDescription = stringResource(R.string.review_more))
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.review_delete)) },
+                    enabled = ticked.isNotEmpty(),
                     onClick = {
                         menu = false
                         confirming = true
                     },
                 )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.review_start_over)) },
+                    onClick = {
+                        menu = false
+                        startingOver = true
+                    },
+                )
             }
         }
+    }
+    if (startingOver && enabled) {
+        val summary = if (open?.allAlbums == true) R.string.review_start_over_all else R.string.review_start_over_album
+        ConfirmSheet(
+            verb = stringResource(R.string.review_start_over),
+            summary = listOf(stringResource(summary)),
+            onConfirm = {
+                startingOver = false
+                onStartOver()
+            },
+            onDismiss = { startingOver = false },
+        )
     }
     if (confirming && enabled && ticked.isNotEmpty()) {
         ConfirmSheet(
@@ -168,6 +227,8 @@ private fun OpenReview(
     onBack: () -> Unit,
     onToggle: (Long) -> Unit,
     onRemove: (RemovalKind) -> Unit,
+    onRestore: (List<Uri>) -> Unit,
+    video: @Composable (Uri) -> Unit = {},
 ) {
     val count = state.ticked.size
     val back = if (state.allAlbums) R.string.review_back_to_albums else R.string.review_back_to_deck
@@ -175,7 +236,7 @@ private fun OpenReview(
         // Scrolls with the grid, so large text never squeezes the grid away.
         val header: @Composable () -> Unit = {
             Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                state.report?.let { Outcome(it) }
+                state.report?.let { Outcome(it, onRestore) }
                 if (state.gone > 0) Text(pluralStringResource(R.plurals.review_gone, state.gone, state.gone))
             }
         }
@@ -185,12 +246,15 @@ private fun OpenReview(
             if (state.report != null || state.gone > 0) grid.scrollToItem(0)
         }
         if (state.cells.isEmpty()) {
-            Box(Modifier.padding(horizontal = 16.dp)) { header() }
-            EmptyState(
-                title = stringResource(R.string.review_empty_title),
-                reason = stringResource(R.string.review_empty_reason),
-                action = { Button(onClick = onBack) { Text(stringResource(back)) } },
-            )
+            // Scrolls, so the way back stays in reach with large text or in landscape.
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Box(Modifier.padding(horizontal = 16.dp)) { header() }
+                EmptyState(
+                    title = stringResource(R.string.review_empty_title),
+                    reason = stringResource(R.string.review_empty_reason),
+                    action = { Button(onClick = onBack) { Text(stringResource(back)) } },
+                )
+            }
             return@Column
         }
         ReviewGrid(
@@ -200,6 +264,7 @@ private fun OpenReview(
             onToggle = onToggle,
             modifier = Modifier.weight(1f),
             state = grid,
+            video = video,
             header = {
                 Column {
                     header()
@@ -249,12 +314,21 @@ private fun OpenReview(
 
 /** Only what was checked: never "nothing was removed" when something may have been. */
 @Composable
-private fun Outcome(report: Report) {
+private fun Outcome(
+    report: Report,
+    onRestore: (List<Uri>) -> Unit,
+) {
     val size = Formatter.formatShortFileSize(LocalContext.current, report.bytes)
     val trash = report.kind == RemovalKind.Trash
     if (report.removed > 0) {
         val plural = if (trash) R.plurals.review_trashed else R.plurals.review_deleted
         Text(pluralStringResource(plural, report.removed, report.removed, size))
+    }
+    if (report.restored > 0) {
+        Text(pluralStringResource(R.plurals.review_restored, report.restored, report.restored))
+    }
+    if (report.restorable.isNotEmpty()) {
+        TextButton(onClick = { onRestore(report.restorable) }) { Text(stringResource(R.string.review_restore)) }
     }
     if (report.removed == 0 && report.unknown == 0 && report.alreadyGone == 0) {
         Text(stringResource(R.string.review_nothing_removed))

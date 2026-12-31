@@ -12,8 +12,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 
 private const val PREFIX = "album:"
 
@@ -24,6 +28,8 @@ private const val PREFIX = "album:"
  */
 class ProgressStore(
     private val store: DataStore<Preferences>,
+    /** Where large amounts of saved choices are worked through. */
+    val worker: CoroutineContext = EmptyCoroutineContext,
 ) {
     companion object {
         /** The store on [file]. A damaged file costs the saved choices, not the app. */
@@ -36,13 +42,36 @@ class ProgressStore(
                 scope = scope,
                 produceFile = file,
             ),
+            Dispatchers.Default,
         )
     }
 
     suspend fun load(
         albumId: String,
         version: String,
-    ): Map<Long, Decision> = decode(store.data.first()[key(albumId)], version)
+    ): Map<Long, Decision> = withContext(worker) { decode(store.data.first()[key(albumId)], version) }
+
+    /** Starts the album over: nothing about it stays saved, unlike saving no decisions. */
+    suspend fun forget(albumId: String) {
+        store.edit { it.remove(key(albumId)) }
+    }
+
+    suspend fun hasRecord(albumId: String): Boolean = key(albumId) in store.data.first()
+
+    /** Drops what was saved under another MediaStore version, which nothing can read; true if it held choices. */
+    suspend fun dropStale(version: String): Boolean {
+        var dropped = false
+        store.edit { preferences ->
+            val stale =
+                preferences.asMap().entries.filter {
+                    it.key.name.startsWith(PREFIX) && (it.value as? String)?.substringBefore('\n') != version
+                }
+            stale.forEach { preferences.remove(it.key) }
+            // An album that was started over holds no choice: nothing to tell about.
+            dropped = stale.any { (it.value as? String)?.substringAfter('\n', "")?.isNotEmpty() == true }
+        }
+        return dropped
+    }
 
     suspend fun save(
         albumId: String,
@@ -74,13 +103,14 @@ class ProgressStore(
      * since gone.
      */
     fun all(version: String): Flow<Map<String, Map<Long, Decision>>> =
-        store.data.map { preferences ->
-            preferences
-                .asMap()
-                .entries
-                .filter { it.key.name.startsWith(PREFIX) }
-                .associate { it.key.name.removePrefix(PREFIX) to decode(it.value as? String, version) }
-        }
+        store.data
+            .map { preferences ->
+                preferences
+                    .asMap()
+                    .entries
+                    .filter { it.key.name.startsWith(PREFIX) }
+                    .associate { it.key.name.removePrefix(PREFIX) to decode(it.value as? String, version) }
+            }.flowOn(worker)
 
     private fun encode(
         version: String,

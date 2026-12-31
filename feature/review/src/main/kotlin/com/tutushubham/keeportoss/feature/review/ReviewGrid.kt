@@ -3,7 +3,6 @@ package com.tutushubham.keeportoss.feature.review
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,7 +38,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import com.tutushubham.keeportoss.core.ui.MediaViewer
 import com.tutushubham.keeportoss.core.ui.Thumbnail
 import com.tutushubham.keeportoss.core.ui.rememberThumbnail
 import io.github.tutushubham.media.MediaItem
@@ -57,6 +56,7 @@ internal fun ReviewGrid(
     modifier: Modifier = Modifier,
     header: @Composable () -> Unit = {},
     state: LazyGridState = rememberLazyGridState(),
+    video: @Composable (android.net.Uri) -> Unit = {},
 ) {
     var previewing by rememberSaveable { mutableStateOf<Long?>(null) }
     BoxWithConstraints(modifier) {
@@ -123,19 +123,9 @@ internal fun ReviewGrid(
         }
     }
     cells.firstOrNull { it.item.id == previewing }?.let { cell ->
-        val close = stringResource(R.string.review_close_preview)
-        Dialog(onDismissRequest = { previewing = null }) {
-            Picture(
-                cell.item,
-                PREVIEW_PIXELS,
-                ContentScale.Fit,
-                Modifier
-                    .fillMaxSize()
-                    .clickable(onClickLabel = close) { previewing = null }
-                    .semantics { contentDescription = close },
-                original = cell.item.type == MediaType.Image,
-            )
-        }
+        val play: (@Composable () -> Unit)? =
+            if (cell.item.type == MediaType.Video) ({ video(cell.item.uri) }) else null
+        MediaViewer(cell.item.uri, onClose = { previewing = null }, video = play)
     }
 }
 
@@ -156,13 +146,11 @@ private fun Picture(
     pixels: Int,
     scale: ContentScale,
     modifier: Modifier,
-    original: Boolean = false,
 ) {
-    (rememberThumbnail(item.uri, pixels, pixels, original) as? Thumbnail.Loaded)?.let {
+    (rememberThumbnail(item.uri, pixels, pixels) as? Thumbnail.Loaded)?.let {
         Image(it.bitmap.asImageBitmap(), contentDescription = null, modifier = modifier, contentScale = scale)
     }
 }
 
 private const val KEPT_ALPHA = 0.4f
 private const val CELL_PIXELS = 384
-private const val PREVIEW_PIXELS = 2400

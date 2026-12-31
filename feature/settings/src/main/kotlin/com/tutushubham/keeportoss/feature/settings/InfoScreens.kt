@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
@@ -112,7 +113,8 @@ fun AboutRoute(onBack: () -> Unit) {
                     ),
             )
         }
-    MaxWidthColumn(Modifier.safeDrawingPadding()) {
+    // The whole width: on a half-open foldable the two halves go either side of the hinge.
+    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         BackBar(stringResource(R.string.about_title), onBack)
         AboutScreen(
             info = info,

@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="review_close_preview">Close preview</string>
     <string name="review_title">Review</string>
     <string name="review_more">More options</string>
     <string name="review_loading">Loading marked items</string>
@@ -53,4 +52,12 @@
         <item quantity="one">%1$,d item was already gone.</item>
         <item quantity="other">%1$,d items were already gone.</item>
     </plurals>
+    <string name="review_restore">Restore from trash</string>
+    <plurals name="review_restored">
+        <item quantity="one">%1$,d item restored</item>
+        <item quantity="other">%1$,d items restored</item>
+    </plurals>
+    <string name="review_start_over">Start over</string>
+    <string name="review_start_over_album">Go through this album again? Your keep and toss choices here are forgotten. No photo or video is removed.</string>
+    <string name="review_start_over_all">Go through these albums again? Your keep and toss choices in every album shown here are forgotten. No photo or video is removed.</string>
 </resources>

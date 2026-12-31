@@ -483,4 +483,40 @@ class ReviewScreenTest {
         assertEquals(RemovalKind.Delete, open().report!!.kind)
         assertEquals(3, open().report!!.removed)
     }
+
+    @Test
+    fun aRemovalAnsweredAfterTheAppWasClosedIsStillReported() {
+        val saved = SavedStateHandle(mapOf("albumId" to "Camera"))
+        val first = ReviewViewModel(saved, media, progress, safety, remover)
+        await { first.state.value is ReviewState.Open }
+        first.remove(RemovalKind.Trash)
+        await { (first.state.value as ReviewState.Open).request != null }
+        // The dialog removed item 1 but not item 2, and no process was left to hear the answer. A copy of what
+        // was saved, so the first model cannot clear it.
+        val copy = SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) })
+        media.library.value = mapOf("Camera" to items.drop(1))
+        val restarted = ReviewViewModel(copy, media, progress, safety, remover)
+
+        await { (restarted.state.value as? ReviewState.Open)?.report != null }
+
+        val report = (restarted.state.value as ReviewState.Open).report!!
+        assertEquals(1 to 1, report.removed to report.notRemoved)
+        assertEquals(items[0].bytes, report.bytes)
+        assertEquals(listOf(items[0].uri), report.restorable)
+        restarted.restored(1)
+        val after = (restarted.state.value as ReviewState.Open).report!!
+        assertEquals(1 to emptyList<Any>(), after.restored to after.restorable)
+    }
+
+    @Test
+    fun startingOverForgetsEveryChoiceAndRemovesNothing() {
+        await { model.state.value is ReviewState.Open }
+        var done = false
+
+        model.startOver { done = true }
+        await { done }
+
+        assertEquals(emptyMap<Long, Decision>(), stored())
+        assertEquals(setOf(1L, 2L, 3L), ids())
+    }
 }
