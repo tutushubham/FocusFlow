@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.tutushubham.keeportoss.core.decisions.Decision
 import com.tutushubham.keeportoss.core.decisions.ProgressStore
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.tutushubham.media.MAX_ITEMS_PER_REQUEST
 import io.github.tutushubham.media.MediaAccess
 import io.github.tutushubham.media.MediaItem
 import io.github.tutushubham.media.MediaRemover
@@ -187,13 +188,15 @@ class ReviewViewModel
             state.first { it != ReviewState.Loading }
             lock.withLock {
                 failingSafely {
-                    if (approved && media.access() != MediaAccess.Full) return@withLock forgetPending()
+                    // The answer is for the last dialog: a long removal may already have had others allowed.
+                    val check = approved || ids.size > MAX_ITEMS_PER_REQUEST
+                    if (check && media.access() != MediaAccess.Full) return@withLock forgetPending()
                     val present =
                         decisions.keys
                             .flatMap { media.items(it).first() }
                             .mapTo(HashSet()) { it.id }
                     val uris = ids.indices.map { "${folders[folderOf[it]]}/${ids[it]}".toUri() }
-                    val (gone, here) = ids.indices.partition { approved && ids[it] !in present }
+                    val (gone, here) = ids.indices.partition { check && ids[it] !in present }
                     // A card can be taken out meanwhile: missing from one is not proof of removal.
                     val (removed, unknown) = gone.partition { MediaStore.getVolumeName(uris[it]) in PHONE_VOLUMES }
                     forgetPending()
