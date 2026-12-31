@@ -1,6 +1,8 @@
 package com.tutushubham.keeportoss.feature.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,6 +39,8 @@ import io.github.tutushubham.prefs.ThemeMode
 @Composable
 fun SettingsRoute(
     onBack: () -> Unit,
+    onHelp: () -> Unit,
+    onAbout: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -47,6 +51,8 @@ fun SettingsRoute(
         onThemeMode = viewModel::setThemeMode,
         onHaptics = viewModel::setHaptics,
         onBack = onBack,
+        onHelp = onHelp,
+        onAbout = onAbout,
     )
 }
 
@@ -57,6 +63,8 @@ fun SettingsScreen(
     onThemeMode: (ThemeMode) -> Unit,
     onHaptics: (Boolean) -> Unit,
     onBack: () -> Unit,
+    onHelp: () -> Unit,
+    onAbout: () -> Unit,
 ) {
     MaxWidthColumn(Modifier.safeDrawingPadding()) {
         BackBar(stringResource(R.string.settings_title), onBack)
@@ -106,12 +114,27 @@ fun SettingsScreen(
                 Text(stringResource(R.string.settings_haptics), modifier = Modifier.weight(1f))
                 Switch(checked = settings.haptics, onCheckedChange = null)
             }
+            LinkRow(stringResource(R.string.help_title), onHelp)
+            LinkRow(stringResource(R.string.about_title), onAbout)
             Text(
                 stringResource(R.string.settings_privacy),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 24.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun LinkRow(
+    title: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(title)
     }
 }
 

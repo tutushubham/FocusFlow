@@ -3,6 +3,7 @@ package com.tutushubham.keeportoss.navigation
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -12,12 +13,16 @@ import com.tutushubham.keeportoss.feature.albums.AlbumsScreen
 import com.tutushubham.keeportoss.feature.deck.DeckScreen
 import com.tutushubham.keeportoss.feature.onboarding.OnboardingRoute
 import com.tutushubham.keeportoss.feature.review.ReviewScreen
+import com.tutushubham.keeportoss.feature.settings.AboutRoute
+import com.tutushubham.keeportoss.feature.settings.HelpRoute
 import com.tutushubham.keeportoss.feature.settings.SettingsRoute
 
 private object Routes {
     const val ONBOARDING = "onboarding"
     const val ALBUMS = "albums"
     const val SETTINGS = "settings"
+    const val HELP = "help?topic={topic}"
+    const val ABOUT = "about"
     const val REVIEW = "review?albumId={albumId}"
 
     /** Every album's marks: the review reads no albumId here. */
@@ -73,7 +78,19 @@ fun RootNavHost(onboardingDone: Boolean) {
         composable(Routes.SETTINGS) {
             SettingsRoute(
                 onBack = dropUnlessResumed { navController.popBackStack() },
+                onHelp = dropUnlessResumed { navController.navigate("help") },
+                onAbout = dropUnlessResumed { navController.navigate(Routes.ABOUT) },
             )
+        }
+        composable(Routes.HELP, arguments = listOf(navArgument("topic") { nullable = true })) { entry ->
+            HelpRoute(
+                topicId = entry.arguments?.getString("topic"),
+                onOpen = { if (entry.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) navController.navigate("help?topic=$it") },
+                onBack = dropUnlessResumed { navController.popBackStack() },
+            )
+        }
+        composable(Routes.ABOUT) {
+            AboutRoute(onBack = dropUnlessResumed { navController.popBackStack() })
         }
     }
 }

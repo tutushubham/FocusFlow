@@ -61,6 +61,9 @@ Back: Deck, Review and Settings go back one step; Albums exits. A deck left mid-
 **Gesture:** swipe left toss, right keep; a tinted edge plus the word "Toss" or "Keep" appears while dragging; release past 30 percent of the width commits, as does a flick in that direction; otherwise, or flicked back, it springs back. The card leaves in under 0.2 seconds while the one beneath grows into place. Buttons do the same with the same animation, so swipe is never the only way. Vertical drags do nothing. A committed card is felt once, unless haptics are off in Settings.
 **Wording:** counter "42 of 1,204"; the last decision shows as "Tossed. 41 left"; nothing here says "deleted".
 **States:**
+- Details: a line on the card with the date, size and, for a video, the length.
+- Swipes that start near the screen edge decide the card instead of going back (Android limits how much of the edge an app may claim).
+- Video that cannot play: "Can't play this video" over the poster.
 - Loading item: a spinner on the card, never a blank card.
 - Video (a reel inside the card): the top card plays by itself, muted, and loops; the whole frame is shown, not cropped; poster until the first frame. Tap turns sound on or off, and the choice holds for the videos that follow; press and hold pauses. Buttons: pause/play bottom left, sound bottom right; a thin progress bar along the bottom. It keeps playing while dragged. Muted, other audio keeps playing. With animations off nothing autoplays. Leaving the app stops it.
 - Item gone (removed by another app): skipped with the notice "1 item is gone and was skipped", which stays until the next decision. An item removed in Review is not announced.
@@ -96,8 +99,11 @@ Back: Deck, Review and Settings go back one step; Albums exits. A deck left mid-
 **Accessibility:** announced as a live region.
 **Acceptance:** numbers equal what the system reported, not what was requested.
 
-## Screen: Settings (built)
-Theme and "Vibrate on swipe", then the line "Keep or Toss uses no network and no account." The app's own screen, not the `settings` library's: that one adds Sound, Help and About, which have nothing behind them here yet.
+## Screens: Settings, Help, About
+**Settings:** theme, "Vibrate on swipe", rows "Help" and "About", then "Keep or Toss uses no network and no account." The app's own screen: the `settings` library's also has Sound, which nothing here uses.
+**Help** (`settings` library): topics "Swiping", "Removing and restoring", "Photo access and privacy"; each a list of questions with answers.
+**About** (`settings` library): name, version (tap to copy), maker, "Report a problem" (opens the issue page), the privacy statement with a "Privacy policy" button, licences, and "Terms of use". Links open in the browser; with none, the address is shown.
+**Accessibility:** questions are headings; every row is 48dp or more.
 
 ## Open assumptions and questions
 - The 30 percent commit threshold, the flick speed and the 3-second resume label are starting values; tune on the phone.

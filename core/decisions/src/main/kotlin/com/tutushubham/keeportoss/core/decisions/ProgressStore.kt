@@ -1,23 +1,44 @@
 package com.tutushubham.keeportoss.core.decisions
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.io.File
 
 private const val PREFIX = "album:"
 
 /**
  * Decisions per album. Each entry carries the MediaStore version it was made under: after MediaStore rebuilds its
  * database an old id may name another file, so decisions from another version are never returned.
- * Read errors are thrown, never read as "nothing decided".
+ * Read errors are thrown, never read as "nothing decided"; only a damaged file is replaced by an empty one (see [open]).
  */
 class ProgressStore(
     private val store: DataStore<Preferences>,
 ) {
+    companion object {
+        /** The store on [file]. A damaged file costs the saved choices, not the app. */
+        fun open(
+            scope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
+            file: () -> File,
+        ) = ProgressStore(
+            PreferenceDataStoreFactory.create(
+                corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+                scope = scope,
+                produceFile = file,
+            ),
+        )
+    }
+
     suspend fun load(
         albumId: String,
         version: String,

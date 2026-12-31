@@ -1,5 +1,7 @@
 package com.tutushubham.keeportoss.feature.deck
 
+import android.text.format.DateUtils
+import android.text.format.Formatter
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -45,6 +48,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -54,6 +58,8 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -164,6 +170,7 @@ internal fun SwipeDeck(
             ButtonBody(UiR.drawable.ic_check, R.string.deck_keep)
         }
     }
+    val density = LocalDensity.current.density
     val card: @Composable (Modifier) -> Unit = { cardModifier ->
         val tossAction = stringResource(R.string.deck_toss)
         val keepAction = stringResource(R.string.deck_keep)
@@ -194,6 +201,8 @@ internal fun SwipeDeck(
                                     .fillMaxSize()
                                     .padding(bottom = PEEK)
                                     .testTag(CARD_TAG)
+                                    // A swipe that starts near an edge decides the card; it is not Back.
+                                    .systemGestureExclusion { edgeBand(it.size.width, it.size.height, density) }
                                     .graphicsLayer {
                                         translationX = offset
                                         rotationZ = offset / width * TILT
@@ -248,6 +257,7 @@ internal fun SwipeDeck(
                     ) {
                         Box(Modifier.fillMaxSize()) {
                             Picture(item, top, sound) { sound = it }
+                            if (top) Details(item, Modifier.align(Alignment.TopCenter))
                             if (hint != null) {
                                 Tag(
                                     if (keeping) keepAction else tossAction,
@@ -299,6 +309,45 @@ private fun ButtonBody(
         Icon(painterResource(icon), contentDescription = null)
         Text(stringResource(label), maxLines = 1)
     }
+}
+
+/**
+ * The part of the screen's edges beside the card where a swipe is the deck's, not Back. Android honours at most
+ * 200dp of height per edge, so it sits where a thumb swipes; it reaches past the card over the screen's margin.
+ */
+private fun edgeBand(
+    width: Int,
+    height: Int,
+    density: Float,
+): Rect {
+    val half = EDGE_BAND.value * density / 2
+    val margin = EDGE_REACH.value * density
+    val middle = height * EDGE_MIDDLE
+    return Rect(-margin, middle - half, width + margin, middle + half)
+}
+
+/** When it was taken or saved, how big it is and, for a video, how long: what the choice often turns on. */
+@Composable
+private fun Details(
+    item: MediaItem,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val text =
+        listOfNotNull(
+            DateUtils.formatDateTime(context, item.date.toEpochMilli(), DATE_FORMAT),
+            Formatter.formatShortFileSize(context, item.bytes),
+            item.duration?.let { DateUtils.formatElapsedTime(it.seconds) },
+        ).joinToString(" · ")
+    Text(
+        text,
+        modifier
+            .padding(8.dp)
+            .background(MaterialTheme.colorScheme.inverseSurface.copy(alpha = DETAILS_ALPHA), MaterialTheme.shapes.small)
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        color = MaterialTheme.colorScheme.inverseOnSurface,
+        style = MaterialTheme.typography.labelMedium,
+    )
 }
 
 /** A word on an opaque ground, so it reads over any photo. */
@@ -365,6 +414,12 @@ private const val HELD_MILLIS = 40
 private const val COMMIT = 0.3f
 private const val HINT = 0.05f
 private const val TILT = 8f
+private val EDGE_BAND = 200.dp
+private val EDGE_REACH = 32.dp
+private const val EDGE_MIDDLE = 0.6f
+private const val DETAILS_ALPHA = 0.85f
+private const val DATE_FORMAT =
+    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH
 
 /**
  * What letting go does: a flick decides the way it goes, unless it goes back against the drag, which returns the

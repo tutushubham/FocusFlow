@@ -27,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -42,6 +43,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -73,6 +77,7 @@ internal fun VideoPlayer(
     var progress by remember(uri) { mutableFloatStateOf(0f) }
     var surface by remember(uri) { mutableStateOf<Surface?>(null) }
     val playing = !paused && !held && !stopped
+    var failed by remember(uri) { mutableStateOf(false) }
 
     DisposableEffect(player) {
         onDispose {
@@ -182,6 +187,7 @@ internal fun VideoPlayer(
                             ) {
                                 // A file that is gone or cannot be played leaves the poster.
                                 runCatching {
+                                    failed = false
                                     surface = Surface(texture).also { player.setSurface(it) }
                                     player.setDataSource(context, uri)
                                     // Silent until the sound choice is applied.
@@ -193,10 +199,11 @@ internal fun VideoPlayer(
                                     }
                                     player.setOnErrorListener { _, _, _ ->
                                         prepared = false
+                                        failed = true
                                         true
                                     }
                                     player.prepareAsync()
-                                }
+                                }.onFailure { failed = true }
                             }
 
                             override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
@@ -221,6 +228,16 @@ internal fun VideoPlayer(
             update = { it.keepScreenOn = heard },
             modifier = if (ratio > 0f) Modifier.aspectRatio(ratio) else Modifier.fillMaxSize(),
         )
+        if (failed) {
+            Text(
+                stringResource(R.string.deck_unplayable),
+                Modifier
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+                    .background(MaterialTheme.colorScheme.inverseSurface, MaterialTheme.shapes.small)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                color = MaterialTheme.colorScheme.inverseOnSurface,
+            )
+        }
         ControlButton(
             icon = if (paused) R.drawable.ic_play else R.drawable.ic_pause,
             label = if (paused) R.string.deck_play else R.string.deck_pause,

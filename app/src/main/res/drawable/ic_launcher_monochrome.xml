@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The foreground in one colour for themed icons: the picture on the top card is a hole, or it would vanish. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillAlpha="0.5"
+        android:fillColor="#FFFFFF"
+        android:pathData="M36,34h32v42h-32z" />
+    <group
+        android:pivotX="56"
+        android:pivotY="56"
+        android:rotation="12">
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M42,33h32v44h-32z M46,66l8,-11l6,7l4,-4l6,8z" />
+    </group>
+</vector>

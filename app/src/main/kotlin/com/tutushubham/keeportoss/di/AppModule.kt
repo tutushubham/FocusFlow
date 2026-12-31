@@ -1,7 +1,6 @@
 package com.tutushubham.keeportoss.di
 
 import android.content.Context
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.tutushubham.keeportoss.core.decisions.ProgressStore
 import dagger.Module
@@ -30,7 +29,7 @@ object AppModule {
     @Singleton
     fun progressStore(
         @ApplicationContext context: Context,
-    ): ProgressStore = ProgressStore(PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("deck") })
+    ): ProgressStore = ProgressStore.open { context.preferencesDataStoreFile("deck") }
 
     @Provides
     @Singleton
