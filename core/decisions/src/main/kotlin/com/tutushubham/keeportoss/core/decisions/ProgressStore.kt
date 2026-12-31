@@ -51,7 +51,14 @@ class ProgressStore(
         version: String,
     ): Map<Long, Decision> = withContext(worker) { decode(store.data.first()[key(albumId)], version) }
 
-    /** Drops what was saved under another MediaStore version, which nothing can read; true if there was any. */
+    /** Starts the album over: nothing about it stays saved, unlike saving no decisions. */
+    suspend fun forget(albumId: String) {
+        store.edit { it.remove(key(albumId)) }
+    }
+
+    suspend fun hasRecord(albumId: String): Boolean = key(albumId) in store.data.first()
+
+    /** Drops what was saved under another MediaStore version, which nothing can read; true if it held choices. */
     suspend fun dropStale(version: String): Boolean {
         var dropped = false
         store.edit { preferences ->
@@ -60,7 +67,8 @@ class ProgressStore(
                     it.key.name.startsWith(PREFIX) && (it.value as? String)?.substringBefore('\n') != version
                 }
             stale.forEach { preferences.remove(it.key) }
-            dropped = stale.isNotEmpty()
+            // An album that was started over holds no choice: nothing to tell about.
+            dropped = stale.any { (it.value as? String)?.substringAfter('\n', "")?.isNotEmpty() == true }
         }
         return dropped
     }

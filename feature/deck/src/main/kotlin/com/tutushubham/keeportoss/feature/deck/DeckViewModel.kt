@@ -134,7 +134,10 @@ class DeckViewModel
                     val open = mutable.value as? DeckState.Open ?: return@withLock
                     runCatchingRead {
                         val stored = progress.load(albumId, version)
-                        if (stored != open.deck.decisions) {
+                        if (open.deck.decisions.isNotEmpty() && !progress.hasRecord(albumId)) {
+                            // Started over in Review: those items are undecided again, not removed.
+                            load()
+                        } else if (stored != open.deck.decisions) {
                             mutable.value = open.copy(deck = open.deck.withSaved(stored), last = null)
                         }
                     }

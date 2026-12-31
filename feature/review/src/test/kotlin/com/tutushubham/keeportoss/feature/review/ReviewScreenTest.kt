@@ -486,19 +486,16 @@ class ReviewScreenTest {
 
     @Test
     fun aRemovalAnsweredAfterTheAppWasClosedIsStillReported() {
-        // Item 1 went while no process was left to hear the answer; item 2 did not.
+        val saved = SavedStateHandle(mapOf("albumId" to "Camera"))
+        val first = ReviewViewModel(saved, media, progress, safety, remover)
+        await { first.state.value is ReviewState.Open }
+        first.remove(RemovalKind.Trash)
+        await { (first.state.value as ReviewState.Open).request != null }
+        // The dialog removed item 1 but not item 2, and no process was left to hear the answer. A copy of what
+        // was saved, so the first model cannot clear it.
+        val copy = SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) })
         media.library.value = mapOf("Camera" to items.drop(1))
-        val saved =
-            SavedStateHandle(
-                mapOf(
-                    "albumId" to "Camera",
-                    "pendingIds" to longArrayOf(1L, 2L),
-                    "pendingUris" to arrayOf(items[0].uri.toString(), items[1].uri.toString()),
-                    "pendingBytes" to longArrayOf(items[0].bytes, items[1].bytes),
-                    "pendingKind" to RemovalKind.Trash.name,
-                ),
-            )
-        val restarted = ReviewViewModel(saved, media, progress, safety, remover)
+        val restarted = ReviewViewModel(copy, media, progress, safety, remover)
 
         await { (restarted.state.value as? ReviewState.Open)?.report != null }
 
@@ -509,5 +506,17 @@ class ReviewScreenTest {
         restarted.restored(1)
         val after = (restarted.state.value as ReviewState.Open).report!!
         assertEquals(1 to emptyList<Any>(), after.restored to after.restorable)
+    }
+
+    @Test
+    fun startingOverForgetsEveryChoiceAndRemovesNothing() {
+        await { model.state.value is ReviewState.Open }
+        var done = false
+
+        model.startOver { done = true }
+        await { done }
+
+        assertEquals(emptyMap<Long, Decision>(), stored())
+        assertEquals(setOf(1L, 2L, 3L), ids())
     }
 }

@@ -14,7 +14,7 @@
     <string name="help_swipe_q">How do I keep or toss?</string>
     <string name="help_swipe_a">Swipe right to keep and left to toss, or use the Keep and Toss buttons. Tossing only marks a photo or video. Nothing is removed yet.</string>
     <string name="help_undo_q">Can I take a choice back?</string>
-    <string name="help_undo_a">Undo takes back your choices from this visit, one at a time. On the Review screen you can untick anything before removing it. Start over, in the album\'s menu or at its end, forgets all its choices.</string>
+    <string name="help_undo_a">Undo takes back your choices from this visit, one at a time. On the Review screen you can untick anything before removing it. Start over, in the menu of an album or of Review and at the end of an album, forgets the choices so you can go through it again.</string>
     <string name="help_resume_q">Do I have to finish an album in one go?</string>
     <string name="help_resume_a">No. Every choice is saved as you make it, and the album continues where you left off.</string>
     <string name="help_video_q">How do videos work?</string>

@@ -82,17 +82,30 @@ fun ReviewScreen(
     val restorer =
         rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
             if (it.resultCode == Activity.RESULT_OK) viewModel.restored(asked)
+            asked = 0
         }
     val restore: (List<Uri>) -> Unit = { uris ->
-        val batch = uris.take(MAX_ITEMS_PER_REQUEST)
-        asked = batch.size
-        // Fails if an item has since left the trash: nothing changes.
-        runCatching {
-            val intent = MediaStore.createTrashRequest(resolver, batch, false)
-            restorer.launch(IntentSenderRequest.Builder(intent.intentSender).build())
+        // One dialog at a time: a second tap must not count the same items twice.
+        if (asked == 0) {
+            val batch = uris.take(MAX_ITEMS_PER_REQUEST)
+            asked = batch.size
+            // Fails if an item has since left the trash: nothing changes.
+            runCatching {
+                val intent = MediaStore.createTrashRequest(resolver, batch, false)
+                restorer.launch(IntentSenderRequest.Builder(intent.intentSender).build())
+            }.onFailure { asked = 0 }
         }
     }
-    ReviewContent(state, onBack, viewModel::load, viewModel::toggle, viewModel::remove, restore, video)
+    ReviewContent(
+        state,
+        onBack,
+        viewModel::load,
+        viewModel::toggle,
+        viewModel::remove,
+        restore,
+        video,
+        onStartOver = { viewModel.startOver(onBack) },
+    )
 }
 
 @Composable
@@ -104,6 +117,7 @@ internal fun ReviewContent(
     onRemove: (RemovalKind) -> Unit,
     onRestore: (List<Uri>) -> Unit = {},
     video: @Composable (Uri) -> Unit = {},
+    onStartOver: () -> Unit = {},
 ) {
     val open = state as? ReviewState.Open
     val waiting = open?.waiting == true
@@ -111,7 +125,7 @@ internal fun ReviewContent(
     BackHandler(enabled = waiting) {}
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.safeDrawingPadding().fillMaxSize()) {
-            TopBar(open, onBack, onRemove)
+            TopBar(open, onBack, onRemove, onStartOver)
             when (state) {
                 ReviewState.Loading -> {
                     Loading(stringResource(R.string.review_loading))
@@ -134,9 +148,11 @@ private fun TopBar(
     open: ReviewState.Open?,
     onBack: () -> Unit,
     onRemove: (RemovalKind) -> Unit,
+    onStartOver: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     var confirming by rememberSaveable { mutableStateOf(false) }
+    var startingOver by rememberSaveable { mutableStateOf(false) }
     val ticked = open?.ticked.orEmpty()
     val albums =
         open
@@ -154,19 +170,39 @@ private fun TopBar(
         subtitle = open?.let { pluralStringResource(R.plurals.review_subtitle, ticked.size, ticked.size, size) },
     ) {
         Box {
-            IconButton(onClick = { menu = true }, enabled = enabled && ticked.isNotEmpty()) {
+            IconButton(onClick = { menu = true }, enabled = enabled && !open?.cells.isNullOrEmpty()) {
                 Icon(painterResource(UiR.drawable.ic_more), contentDescription = stringResource(R.string.review_more))
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.review_delete)) },
+                    enabled = ticked.isNotEmpty(),
                     onClick = {
                         menu = false
                         confirming = true
                     },
                 )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.review_start_over)) },
+                    onClick = {
+                        menu = false
+                        startingOver = true
+                    },
+                )
             }
         }
+    }
+    if (startingOver && enabled) {
+        val summary = if (open?.allAlbums == true) R.string.review_start_over_all else R.string.review_start_over_album
+        ConfirmSheet(
+            verb = stringResource(R.string.review_start_over),
+            summary = listOf(stringResource(summary)),
+            onConfirm = {
+                startingOver = false
+                onStartOver()
+            },
+            onDismiss = { startingOver = false },
+        )
     }
     if (confirming && enabled && ticked.isNotEmpty()) {
         ConfirmSheet(

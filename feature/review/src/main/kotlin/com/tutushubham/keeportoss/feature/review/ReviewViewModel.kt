@@ -2,6 +2,7 @@ package com.tutushubham.keeportoss.feature.review
 
 import android.app.PendingIntent
 import android.net.Uri
+import android.provider.MediaStore
 import androidx.core.net.toUri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -172,27 +173,50 @@ class ReviewViewModel
          */
         private fun recover(present: Set<Long>) {
             val ids = saved.get<LongArray>(PENDING_IDS) ?: return
-            val uris = saved.get<Array<String>>(PENDING_URIS)
             val bytes = saved.get<LongArray>(PENDING_BYTES)
+            val folders = saved.get<Array<String>>(PENDING_FOLDERS)
+            val folderOf = saved.get<IntArray>(PENDING_FOLDER_OF)
             val kind = saved.get<String>(PENDING_KIND)?.let(RemovalKind::valueOf)
             forgetPending()
-            if (uris == null || bytes == null || kind == null || media.access() != MediaAccess.Full) return
-            val gone = ids.indices.filter { ids[it] !in present }
+            if (bytes == null || folders == null || folderOf == null || kind == null) return
+            if (media.access() != MediaAccess.Full) return
+            val uris = ids.indices.map { "${folders[folderOf[it]]}/${ids[it]}".toUri() }
+            val (gone, here) = ids.indices.partition { ids[it] !in present }
+            // A card can be taken out meanwhile: missing from one is not proof of removal.
+            val (removed, unknown) = gone.partition { MediaStore.getVolumeName(uris[it]) in PHONE_VOLUMES }
             val report =
                 Report(
                     kind = kind,
-                    removed = gone.size,
-                    notRemoved = ids.size - gone.size,
-                    unknown = 0,
+                    removed = removed.size,
+                    notRemoved = here.size,
+                    unknown = unknown.size,
                     alreadyGone = 0,
-                    bytes = gone.sumOf { bytes[it] },
-                    restorable = if (kind == RemovalKind.Trash) gone.map { uris[it].toUri() } else emptyList(),
+                    bytes = removed.sumOf { bytes[it] },
+                    restorable = if (kind == RemovalKind.Trash) removed.map { uris[it] } else emptyList(),
                 )
             update { it.copy(report = report, gone = 0) }
         }
 
+        /**
+         * Kept until the answer is in, in case the process ends while the dialog is up. Compact: saved state is
+         * small, and a folder's address is shared by its items.
+         */
+        private fun keepPending(
+            chosen: List<MediaItem>,
+            kind: RemovalKind,
+        ) {
+            val folders = chosen.map { it.uri.toString().substringBeforeLast('/') }
+            val distinct = folders.distinct()
+            val index = distinct.withIndex().associate { it.value to it.index }
+            saved[PENDING_IDS] = chosen.map { it.id }.toLongArray()
+            saved[PENDING_BYTES] = chosen.map { it.bytes }.toLongArray()
+            saved[PENDING_FOLDERS] = distinct.toTypedArray()
+            saved[PENDING_FOLDER_OF] = folders.map { index.getValue(it) }.toIntArray()
+            saved[PENDING_KIND] = kind.name
+        }
+
         private fun forgetPending() {
-            listOf(PENDING_IDS, PENDING_URIS, PENDING_BYTES, PENDING_KIND).forEach { saved.remove<Any>(it) }
+            listOf(PENDING_IDS, PENDING_BYTES, PENDING_FOLDERS, PENDING_FOLDER_OF, PENDING_KIND).forEach { saved.remove<Any>(it) }
         }
 
         /** The system brought back the first [count] items of the report's list. */
@@ -272,6 +296,24 @@ class ReviewViewModel
             }
         }
 
+        /**
+         * Forgets every choice in the albums shown here, keeps and marks alike, so they can be gone through again.
+         * Removes nothing. [done] runs once that is saved.
+         */
+        fun startOver(done: () -> Unit) {
+            if ((mutable.value as? ReviewState.Open)?.waiting != false) return
+            reading?.cancel()
+            viewModelScope.launch {
+                lock.withLock {
+                    failingSafely {
+                        decisions.keys.forEach { progress.forget(it) }
+                        decisions = emptyMap()
+                        done()
+                    }
+                }
+            }
+        }
+
         /** The user's confirming tap. A second one while the first is running does nothing. */
         fun remove(kind: RemovalKind) {
             val open = mutable.value as? ReviewState.Open ?: return
@@ -285,11 +327,7 @@ class ReviewViewModel
                         load()
                         return@launch
                     }
-                    // Kept until the answer is in, in case the process ends while the dialog is up.
-                    saved[PENDING_IDS] = chosen.map { it.id }.toLongArray()
-                    saved[PENDING_URIS] = chosen.map { it.uri.toString() }.toTypedArray()
-                    saved[PENDING_BYTES] = chosen.map { it.bytes }.toLongArray()
-                    saved[PENDING_KIND] = kind.name
+                    keepPending(chosen, kind)
                     // Null when nothing was asked: the screen is only unlocked again.
                     val confirmation = safety.preview(FEATURE, chosen.map { it.uri.toString() }).confirm()
                     val outcome =
@@ -366,7 +404,9 @@ class ReviewViewModel
         private companion object {
             val FEATURE = FeatureId("review")
             const val PENDING_IDS = "pendingIds"
-            const val PENDING_URIS = "pendingUris"
+            const val PENDING_FOLDERS = "pendingFolders"
+            const val PENDING_FOLDER_OF = "pendingFolderOf"
+            val PHONE_VOLUMES = setOf(MediaStore.VOLUME_EXTERNAL_PRIMARY, MediaStore.VOLUME_EXTERNAL)
             const val PENDING_BYTES = "pendingBytes"
             const val PENDING_KIND = "pendingKind"
         }

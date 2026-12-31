@@ -9,6 +9,7 @@ import io.github.tutushubham.media.Album
 import io.github.tutushubham.media.MediaAccess
 import io.github.tutushubham.media.MediaSource
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -118,7 +119,8 @@ class AlbumsViewModel
                     val version = media.version()
                     // Tidying: failing to write it only means the notice is not shown.
                     try {
-                        if (progress.dropStale(version)) wasReset.value = true
+                        // Together: a newer list must not cancel this between the drop and the notice.
+                        withContext(NonCancellable) { if (progress.dropStale(version)) wasReset.value = true }
                     } catch (_: IOException) {
                     }
                     progress.all(version).mapLatest<_, AlbumsState> { loaded(albums, it) }

@@ -80,7 +80,7 @@ Back: Deck, Review and Settings go back one step; Albums exits. A deck left mid-
 
 ## Screen: Review (G5)
 **Purpose:** the last look before anything leaves the phone. From a deck it covers that album; from Albums, every album with marks, each under a header "Camera · 7 to toss", and "Back to deck" reads "Back to albums".
-**Layout:** top bar "Review", subtitle "38 items to toss · 412 MB". Grid (3 columns compact, up to 6 expanded), every cell with a check badge; tap puts it back to keep; long-press previews full size (a photo can be zoomed, a video plays). After a move to the trash the report offers "Restore from trash". Bottom bar: "Move 38 to trash" (primary); "Delete permanently" only in the overflow menu.
+**Layout:** top bar "Review", subtitle "38 items to toss · 412 MB". Grid (3 columns compact, up to 6 expanded), every cell with a check badge; tap puts it back to keep; long-press previews full size (a photo can be zoomed, a video plays). After a move to the trash the report offers "Restore from trash". The overflow menu has "Start over": after a confirmation every choice in the albums shown is forgotten and the screen goes back. Bottom bar: "Move 38 to trash" (primary); "Delete permanently" only in the overflow menu.
 **Wording:** under the header "Trashed items stay on your phone for about 30 days before they free space." (hidden once the report of a move to the trash says it). Permanent delete uses `ConfirmSheet`: "Delete 38 items permanently? This frees about 412 MB and can't be undone." with "Delete permanently" and "Cancel".
 **States:**
 - All put back: primary reads "Nothing selected", disabled; "Back to deck".
