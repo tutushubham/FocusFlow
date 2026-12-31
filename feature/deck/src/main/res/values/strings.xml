@@ -14,6 +14,7 @@
     <string name="deck_sound_on">Turn sound on</string>
     <string name="deck_sound_off">Turn sound off</string>
     <string name="deck_unreadable">Can\'t open this item</string>
+    <string name="deck_unplayable">Can\'t play this video</string>
     <string name="deck_resumed">Continuing where you left off</string>
     <string name="deck_said_kept">Kept. %1$,d left</string>
     <string name="deck_said_tossed">Tossed. %1$,d left</string>

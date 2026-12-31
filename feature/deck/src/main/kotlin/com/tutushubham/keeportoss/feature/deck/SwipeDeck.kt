@@ -1,5 +1,7 @@
 package com.tutushubham.keeportoss.feature.deck
 
+import android.text.format.DateUtils
+import android.text.format.Formatter
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -54,6 +57,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -194,6 +198,8 @@ internal fun SwipeDeck(
                                     .fillMaxSize()
                                     .padding(bottom = PEEK)
                                     .testTag(CARD_TAG)
+                                    // A swipe that starts near an edge decides the card; it is not Back.
+                                    .systemGestureExclusion()
                                     .graphicsLayer {
                                         translationX = offset
                                         rotationZ = offset / width * TILT
@@ -248,6 +254,7 @@ internal fun SwipeDeck(
                     ) {
                         Box(Modifier.fillMaxSize()) {
                             Picture(item, top, sound) { sound = it }
+                            if (top) Details(item, Modifier.align(Alignment.TopCenter))
                             if (hint != null) {
                                 Tag(
                                     if (keeping) keepAction else tossAction,
@@ -299,6 +306,30 @@ private fun ButtonBody(
         Icon(painterResource(icon), contentDescription = null)
         Text(stringResource(label), maxLines = 1)
     }
+}
+
+/** When it was taken or saved, how big it is and, for a video, how long: what the choice often turns on. */
+@Composable
+private fun Details(
+    item: MediaItem,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val text =
+        listOfNotNull(
+            DateUtils.formatDateTime(context, item.date.toEpochMilli(), DATE_FORMAT),
+            Formatter.formatShortFileSize(context, item.bytes),
+            item.duration?.let { DateUtils.formatElapsedTime(it.seconds) },
+        ).joinToString(" · ")
+    Text(
+        text,
+        modifier
+            .padding(8.dp)
+            .background(MaterialTheme.colorScheme.inverseSurface.copy(alpha = DETAILS_ALPHA), MaterialTheme.shapes.small)
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        color = MaterialTheme.colorScheme.inverseOnSurface,
+        style = MaterialTheme.typography.labelMedium,
+    )
 }
 
 /** A word on an opaque ground, so it reads over any photo. */
@@ -365,6 +396,9 @@ private const val HELD_MILLIS = 40
 private const val COMMIT = 0.3f
 private const val HINT = 0.05f
 private const val TILT = 8f
+private const val DETAILS_ALPHA = 0.85f
+private const val DATE_FORMAT =
+    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH
 
 /**
  * What letting go does: a flick decides the way it goes, unless it goes back against the drag, which returns the

@@ -8,7 +8,7 @@ The owner's brief: "a Bumble like gallery image cleaner, where I can go album by
 Success: photos reviewed per session, share of marked photos actually removed, space actually freed.
 
 ## Scope
-In (v1): photo and video access, albums with counts, sizes and progress, a swipe deck with keep, toss, undo and resume, a review grid, move to trash or delete permanently, theme and haptics settings.
+In (v1): photo and video access, albums with counts, sizes and progress, a swipe deck with keep, toss, undo and resume, a review grid, move to trash or delete permanently, theme and haptics settings, help and about.
 
 Out (v1): ads, duplicate or blur detection, cloud, accounts, SD-card-specific handling.
 

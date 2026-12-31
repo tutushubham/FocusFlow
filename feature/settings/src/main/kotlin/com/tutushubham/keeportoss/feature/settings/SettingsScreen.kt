@@ -33,10 +33,13 @@ import com.tutushubham.keeportoss.core.ui.BackBar
 import com.tutushubham.keeportoss.core.ui.MaxWidthColumn
 import io.github.tutushubham.prefs.Settings
 import io.github.tutushubham.prefs.ThemeMode
+import io.github.tutushubham.settings.SettingsRow
 
 @Composable
 fun SettingsRoute(
     onBack: () -> Unit,
+    onHelp: () -> Unit,
+    onAbout: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -47,6 +50,8 @@ fun SettingsRoute(
         onThemeMode = viewModel::setThemeMode,
         onHaptics = viewModel::setHaptics,
         onBack = onBack,
+        onHelp = onHelp,
+        onAbout = onAbout,
     )
 }
 
@@ -57,6 +62,8 @@ fun SettingsScreen(
     onThemeMode: (ThemeMode) -> Unit,
     onHaptics: (Boolean) -> Unit,
     onBack: () -> Unit,
+    onHelp: () -> Unit,
+    onAbout: () -> Unit,
 ) {
     MaxWidthColumn(Modifier.safeDrawingPadding()) {
         BackBar(stringResource(R.string.settings_title), onBack)
@@ -106,6 +113,8 @@ fun SettingsScreen(
                 Text(stringResource(R.string.settings_haptics), modifier = Modifier.weight(1f))
                 Switch(checked = settings.haptics, onCheckedChange = null)
             }
+            SettingsRow(stringResource(R.string.help_title), onClick = onHelp)
+            SettingsRow(stringResource(R.string.about_title), onClick = onAbout)
             Text(
                 stringResource(R.string.settings_privacy),
                 style = MaterialTheme.typography.bodyMedium,
