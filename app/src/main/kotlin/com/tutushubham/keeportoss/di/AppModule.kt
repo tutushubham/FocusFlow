@@ -1,9 +1,6 @@
 package com.tutushubham.keeportoss.di
 
 import android.content.Context
-import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.tutushubham.keeportoss.core.decisions.ProgressStore
 import dagger.Module
@@ -32,13 +29,7 @@ object AppModule {
     @Singleton
     fun progressStore(
         @ApplicationContext context: Context,
-    ): ProgressStore =
-        ProgressStore(
-            PreferenceDataStoreFactory.create(
-                // A damaged file costs the saved choices, not the app.
-                corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
-            ) { context.preferencesDataStoreFile("deck") },
-        )
+    ): ProgressStore = ProgressStore.open { context.preferencesDataStoreFile("deck") }
 
     @Provides
     @Singleton

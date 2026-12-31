@@ -48,6 +48,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -58,6 +59,7 @@ import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -168,6 +170,7 @@ internal fun SwipeDeck(
             ButtonBody(UiR.drawable.ic_check, R.string.deck_keep)
         }
     }
+    val density = LocalDensity.current.density
     val card: @Composable (Modifier) -> Unit = { cardModifier ->
         val tossAction = stringResource(R.string.deck_toss)
         val keepAction = stringResource(R.string.deck_keep)
@@ -199,7 +202,7 @@ internal fun SwipeDeck(
                                     .padding(bottom = PEEK)
                                     .testTag(CARD_TAG)
                                     // A swipe that starts near an edge decides the card; it is not Back.
-                                    .systemGestureExclusion()
+                                    .systemGestureExclusion { edgeBand(it.size.width, it.size.height, density) }
                                     .graphicsLayer {
                                         translationX = offset
                                         rotationZ = offset / width * TILT
@@ -308,6 +311,21 @@ private fun ButtonBody(
     }
 }
 
+/**
+ * The part of the screen's edges beside the card where a swipe is the deck's, not Back. Android honours at most
+ * 200dp of height per edge, so it sits where a thumb swipes; it reaches past the card over the screen's margin.
+ */
+private fun edgeBand(
+    width: Int,
+    height: Int,
+    density: Float,
+): Rect {
+    val half = EDGE_BAND.value * density / 2
+    val margin = EDGE_REACH.value * density
+    val middle = height * EDGE_MIDDLE
+    return Rect(-margin, middle - half, width + margin, middle + half)
+}
+
 /** When it was taken or saved, how big it is and, for a video, how long: what the choice often turns on. */
 @Composable
 private fun Details(
@@ -396,6 +414,9 @@ private const val HELD_MILLIS = 40
 private const val COMMIT = 0.3f
 private const val HINT = 0.05f
 private const val TILT = 8f
+private val EDGE_BAND = 200.dp
+private val EDGE_REACH = 32.dp
+private const val EDGE_MIDDLE = 0.6f
 private const val DETAILS_ALPHA = 0.85f
 private const val DATE_FORMAT =
     DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH

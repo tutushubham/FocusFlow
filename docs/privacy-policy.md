@@ -16,10 +16,11 @@ You can give access to selected photos only, and you can withdraw access at any 
 - Your settings (theme, vibration, album sort order).
 - Your keep and toss choices per album, as the numbers your phone gives its files, so you can continue later.
 - Whether the photo permission has been asked for.
+- A log of removals: when, how many items, how much space and the result, without file names (the last 90 days, at most 200 entries).
 
 No copy of a photo or video is stored. Uninstalling the app, or clearing its storage, removes all of the above.
 
-If Android backup or device transfer is on, your app settings may be included in your own Google backup or copied to your new phone by Android. Your keep and toss choices and the permission record are left out. We never receive any of it.
+If Android backup or device transfer is on, your app settings may be included in your own Google backup or copied to your new phone by Android. Your keep and toss choices, the removal log and the permission record are left out. We never receive any of it.
 
 ## Links that leave the app
 "Privacy policy", "Terms of use" and "Report a problem" open in your web browser, on GitHub. What GitHub collects there is covered by GitHub's own privacy statement.

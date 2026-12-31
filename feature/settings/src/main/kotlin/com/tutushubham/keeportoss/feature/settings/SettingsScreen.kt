@@ -1,6 +1,8 @@
 package com.tutushubham.keeportoss.feature.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,7 +35,6 @@ import com.tutushubham.keeportoss.core.ui.BackBar
 import com.tutushubham.keeportoss.core.ui.MaxWidthColumn
 import io.github.tutushubham.prefs.Settings
 import io.github.tutushubham.prefs.ThemeMode
-import io.github.tutushubham.settings.SettingsRow
 
 @Composable
 fun SettingsRoute(
@@ -113,14 +114,27 @@ fun SettingsScreen(
                 Text(stringResource(R.string.settings_haptics), modifier = Modifier.weight(1f))
                 Switch(checked = settings.haptics, onCheckedChange = null)
             }
-            SettingsRow(stringResource(R.string.help_title), onClick = onHelp)
-            SettingsRow(stringResource(R.string.about_title), onClick = onAbout)
+            LinkRow(stringResource(R.string.help_title), onHelp)
+            LinkRow(stringResource(R.string.about_title), onAbout)
             Text(
                 stringResource(R.string.settings_privacy),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 24.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun LinkRow(
+    title: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(title)
     }
 }
 

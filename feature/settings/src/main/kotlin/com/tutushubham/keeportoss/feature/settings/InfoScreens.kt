@@ -88,8 +88,15 @@ fun AboutRoute(onBack: () -> Unit) {
     val privacy = stringResource(R.string.about_privacy)
     val contact = stringResource(R.string.about_contact)
     val libraries = stringResource(R.string.about_libraries)
+    val protobuf = stringResource(R.string.about_protobuf)
     val info =
         remember(context) {
+            fun text(id: Int) =
+                context.resources
+                    .openRawResource(id)
+                    .bufferedReader()
+                    .use { it.readText() }
+
             val installed = context.packageManager.getPackageInfo(context.packageName, 0)
             AboutInfo(
                 appName = app,
@@ -100,13 +107,8 @@ fun AboutRoute(onBack: () -> Unit) {
                 contact = AboutContact(contact, ISSUES_URL),
                 licenses =
                     listOf(
-                        License(
-                            libraries,
-                            context.resources
-                                .openRawResource(R.raw.license_apache)
-                                .bufferedReader()
-                                .use { it.readText() },
-                        ),
+                        License(libraries, text(R.raw.license_apache)),
+                        License(protobuf, text(R.raw.license_protobuf)),
                     ),
             )
         }

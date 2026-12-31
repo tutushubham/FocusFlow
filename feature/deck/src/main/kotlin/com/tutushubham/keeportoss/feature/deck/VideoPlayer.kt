@@ -43,6 +43,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -229,6 +232,7 @@ internal fun VideoPlayer(
             Text(
                 stringResource(R.string.deck_unplayable),
                 Modifier
+                    .semantics { liveRegion = LiveRegionMode.Polite }
                     .background(MaterialTheme.colorScheme.inverseSurface, MaterialTheme.shapes.small)
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 color = MaterialTheme.colorScheme.inverseOnSurface,

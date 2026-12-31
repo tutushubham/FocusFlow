@@ -14,6 +14,7 @@
 - [ ] `ci/run.ps1` passed on the commit
 - [ ] `./gradlew bundleRelease`, signed with the upload key
 - [ ] The release build tried on a phone: access, deck, video, review, trash, restore
+- [ ] Screenshots in `graphics/screenshots/` still match the app
 - [ ] Privacy policy, console answers and [licences](../third-party-licenses.md) still true
 - [ ] Pre-launch report in the console has no crashes
 

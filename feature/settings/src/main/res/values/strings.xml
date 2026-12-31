@@ -39,6 +39,7 @@
     <string name="about_privacy">Keep or Toss uses no network and no account. Your photos and videos are read on this phone and never leave it.</string>
     <string name="about_contact">Report a problem</string>
     <string name="about_libraries">AndroidX, Jetpack Compose, Kotlin, Dagger Hilt, Okio (Apache License 2.0)</string>
+    <string name="about_protobuf">Protocol Buffers (BSD 3-Clause License)</string>
     <string name="about_terms">Terms of use</string>
     <string name="about_no_browser">No browser found. Visit %1$s</string>
 </resources>

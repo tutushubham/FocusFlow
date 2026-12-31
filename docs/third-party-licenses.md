@@ -1,6 +1,6 @@
 # Third-party licences
 
-The released app contains these open-source libraries, all under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). The full text is also in the app, under About.
+The released app contains these open-source libraries, under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) except where noted. The licence texts are also in the app, under About.
 
 | Libraries | Owner |
 |---|---|
@@ -9,6 +9,7 @@ The released app contains these open-source libraries, all under the [Apache Lic
 | Dagger and Hilt | The Dagger Authors |
 | Guava annotations and `listenablefuture`, FindBugs `jsr305` annotations | Google and contributors |
 | Okio | Square |
+| Protocol Buffers, as repackaged by AndroidX DataStore ([BSD 3-Clause](https://github.com/protocolbuffers/protobuf/blob/main/LICENSE)) | Google |
 | JSpecify annotations, `javax.inject`, `jakarta.inject` | Their authors |
 
 The list follows `./gradlew :app:dependencies --configuration releaseRuntimeClasspath`; check it when a dependency is added.

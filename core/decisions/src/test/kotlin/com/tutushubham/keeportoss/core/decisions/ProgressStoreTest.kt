@@ -47,4 +47,18 @@ class ProgressStoreTest {
             assertEquals(emptyMap<Long, Decision>(), store.load("camera", "v1"))
             second.cancelAndJoin()
         }
+
+    @Test
+    fun aDamagedFileStartsEmptyAndCanBeSavedToAgain() =
+        runTest {
+            file.writeText("not a preferences file")
+            val store =
+                ProgressStore.open(
+                    CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)),
+                ) { file }
+
+            assertEquals(emptyMap<Long, Decision>(), store.load("camera", "v1"))
+            store.save("camera", "v1", mapOf(1L to Decision.Toss))
+            assertEquals(mapOf(1L to Decision.Toss), store.load("camera", "v1"))
+        }
 }
