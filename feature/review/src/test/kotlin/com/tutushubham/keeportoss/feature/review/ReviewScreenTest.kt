@@ -494,8 +494,13 @@ class ReviewScreenTest {
         // The dialog removed item 1 but not item 2, and no process was left to hear the answer. A copy of what
         // was saved, so the first model cannot clear it.
         val copy = SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) })
-        media.library.value = mapOf("Camera" to items.drop(1))
         val restarted = ReviewViewModel(copy, media, progress, safety, remover)
+        // The dialog is still up over the new process: nothing is known yet.
+        await { restarted.state.value is ReviewState.Open }
+        assertEquals(null, (restarted.state.value as ReviewState.Open).report)
+
+        media.library.value = mapOf("Camera" to items.drop(1))
+        restarted.answered(true)
 
         await { (restarted.state.value as? ReviewState.Open)?.report != null }
 
