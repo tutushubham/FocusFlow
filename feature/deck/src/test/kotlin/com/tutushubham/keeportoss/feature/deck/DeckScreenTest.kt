@@ -400,4 +400,19 @@ class DeckScreenTest {
 
         assertTrue(left("Toss") < left("Keep"))
     }
+
+    @Test
+    fun startedOverElsewhereEveryItemIsOfferedAgain() {
+        show()
+        tap("Toss")
+        waitFor("2 of 3")
+        tap("Keep")
+        waitFor("3 of 3")
+
+        runBlocking { progress.forget("Camera") }
+        model.refresh()
+
+        waitFor("1 of 3")
+        rule.onNodeWithText("Review (0 to toss)").assertIsDisplayed()
+    }
 }

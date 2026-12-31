@@ -301,13 +301,18 @@ class ReviewViewModel
          * Removes nothing. [done] runs once that is saved.
          */
         fun startOver(done: () -> Unit) {
-            if ((mutable.value as? ReviewState.Open)?.waiting != false) return
+            val open = mutable.value as? ReviewState.Open ?: return
+            if (open.waiting) return
+            // Inert from here: a tap on the old cells would save the album again.
+            mutable.value = open.copy(waiting = true, report = null, gone = 0)
             reading?.cancel()
             viewModelScope.launch {
                 lock.withLock {
                     failingSafely {
                         decisions.keys.forEach { progress.forget(it) }
                         decisions = emptyMap()
+                        listed = emptySet()
+                        mutable.value = ReviewState.Open(emptyList(), allAlbums = only == null)
                         done()
                     }
                 }
