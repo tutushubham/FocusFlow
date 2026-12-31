@@ -32,6 +32,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.lifecycle.SavedStateHandle
 import com.tutushubham.keeportoss.core.decisions.Decision
 import com.tutushubham.keeportoss.core.decisions.ProgressStore
+import io.github.tutushubham.media.MAX_ITEMS_PER_REQUEST
 import io.github.tutushubham.media.MediaAccess
 import io.github.tutushubham.media.MediaRemover
 import io.github.tutushubham.media.RemovalKind
@@ -494,8 +495,13 @@ class ReviewScreenTest {
         // The dialog removed item 1 but not item 2, and no process was left to hear the answer. A copy of what
         // was saved, so the first model cannot clear it.
         val copy = SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) })
-        media.library.value = mapOf("Camera" to items.drop(1))
         val restarted = ReviewViewModel(copy, media, progress, safety, remover)
+        // The dialog is still up over the new process: nothing is known yet.
+        await { restarted.state.value is ReviewState.Open }
+        assertEquals(null, (restarted.state.value as ReviewState.Open).report)
+
+        media.library.value = mapOf("Camera" to items.drop(1))
+        restarted.answered(true)
 
         await { (restarted.state.value as? ReviewState.Open)?.report != null }
 
@@ -518,5 +524,49 @@ class ReviewScreenTest {
 
         assertEquals(emptyMap<Long, Decision>(), stored())
         assertEquals(setOf(1L, 2L, 3L), ids())
+    }
+
+    /** A view model in a new process, which finds what an earlier one asked to move to the trash. */
+    private fun restartedAsking(ids: LongArray): ReviewViewModel {
+        val folder = items[0].uri.toString().substringBeforeLast('/')
+        val saved =
+            SavedStateHandle(
+                mapOf(
+                    "albumId" to "Camera",
+                    "pendingIds" to ids,
+                    "pendingBytes" to LongArray(ids.size) { 1L },
+                    "pendingFolders" to arrayOf(folder),
+                    "pendingFolderOf" to IntArray(ids.size),
+                    "pendingKind" to RemovalKind.Trash.name,
+                ),
+            )
+        val restarted = ReviewViewModel(saved, media, progress, safety, remover)
+        await { restarted.state.value is ReviewState.Open }
+        return restarted
+    }
+
+    private fun ReviewViewModel.report() = (state.value as? ReviewState.Open)?.report
+
+    @Test
+    fun aRemovalDeniedAfterARestartKeepsTheMarks() {
+        val restarted = restartedAsking(longArrayOf(1L, 2L))
+        val marks = stored()
+
+        restarted.answered(false)
+        await { restarted.report() != null }
+
+        assertEquals(0 to 2, restarted.report()!!.removed to restarted.report()!!.notRemoved)
+        assertEquals(marks, stored())
+    }
+
+    @Test
+    fun aDenialAfterEarlierDialogsWereAllowedStillReportsWhatTheyRemoved() {
+        // Ids the gallery does not hold stand for the items the earlier dialogs removed.
+        val restarted = restartedAsking(longArrayOf(1L) + LongArray(MAX_ITEMS_PER_REQUEST) { 100L + it })
+
+        restarted.answered(false)
+        await { restarted.report() != null }
+
+        assertEquals(MAX_ITEMS_PER_REQUEST to 1, restarted.report()!!.removed to restarted.report()!!.notRemoved)
     }
 }

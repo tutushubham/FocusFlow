@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.tutushubham.keeportoss.core.decisions.Decision
 import com.tutushubham.keeportoss.core.decisions.ProgressStore
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.tutushubham.media.MAX_ITEMS_PER_REQUEST
 import io.github.tutushubham.media.MediaAccess
 import io.github.tutushubham.media.MediaItem
 import io.github.tutushubham.media.MediaRemover
@@ -154,7 +155,13 @@ class ReviewViewModel
             // Read after the save above, not before it: a removal may have been tapped meanwhile.
             val open = mutable.value as? ReviewState.Open
             // While the dialog is up, what disappears is being removed by it; the report covers that.
-            val gone = if (open == null || open.waiting) 0 else open.cells.count { it.item.id !in present }
+            val pending = saved.get<LongArray>(PENDING_IDS)?.toHashSet().orEmpty()
+            val gone =
+                if (open == null || open.waiting) {
+                    0
+                } else {
+                    open.cells.count { it.item.id !in present && it.item.id !in pending }
+                }
             items = newItems
             listed =
                 listed +
@@ -164,37 +171,59 @@ class ReviewViewModel
             mutable.value =
                 (open ?: ReviewState.Open(emptyList(), allAlbums = only == null))
                     .copy(cells = cells(), gone = (open?.gone ?: 0) + gone)
-            if (open == null) recover(present)
         }
 
         /**
-         * The app was closed behind the system dialog, so no answer is coming: what was asked for and is no longer in
-         * its album was removed. Only with access to everything, where missing means gone.
+         * The process ended behind the system dialog and the answer has reached a new one. The dialog may still have
+         * been up while the albums were read, so what was removed is looked up now. Only with access to everything,
+         * where missing means gone.
          */
-        private fun recover(present: Set<Long>) {
+        private suspend fun recover(approved: Boolean) {
             val ids = saved.get<LongArray>(PENDING_IDS) ?: return
             val bytes = saved.get<LongArray>(PENDING_BYTES)
             val folders = saved.get<Array<String>>(PENDING_FOLDERS)
             val folderOf = saved.get<IntArray>(PENDING_FOLDER_OF)
             val kind = saved.get<String>(PENDING_KIND)?.let(RemovalKind::valueOf)
-            forgetPending()
-            if (bytes == null || folders == null || folderOf == null || kind == null) return
-            if (media.access() != MediaAccess.Full) return
-            val uris = ids.indices.map { "${folders[folderOf[it]]}/${ids[it]}".toUri() }
-            val (gone, here) = ids.indices.partition { ids[it] !in present }
-            // A card can be taken out meanwhile: missing from one is not proof of removal.
-            val (removed, unknown) = gone.partition { MediaStore.getVolumeName(uris[it]) in PHONE_VOLUMES }
-            val report =
-                Report(
-                    kind = kind,
-                    removed = removed.size,
-                    notRemoved = here.size,
-                    unknown = unknown.size,
-                    alreadyGone = 0,
-                    bytes = removed.sumOf { bytes[it] },
-                    restorable = if (kind == RemovalKind.Trash) removed.map { uris[it] } else emptyList(),
-                )
-            update { it.copy(report = report, gone = 0) }
+            if (bytes == null || folders == null || folderOf == null || kind == null) return forgetPending()
+            state.first { it != ReviewState.Loading }
+            lock.withLock {
+                failingSafely {
+                    // The answer is for the last dialog: a long removal may already have had others allowed.
+                    val check = approved || ids.size > MAX_ITEMS_PER_REQUEST
+                    if (check && media.access() != MediaAccess.Full) return@withLock forgetPending()
+                    val present =
+                        decisions.keys
+                            .flatMap { media.items(it).first() }
+                            .mapTo(HashSet()) { it.id }
+                    val uris = ids.indices.map { "${folders[folderOf[it]]}/${ids[it]}".toUri() }
+                    val (gone, here) = ids.indices.partition { check && ids[it] !in present }
+                    // A card can be taken out meanwhile: missing from one is not proof of removal.
+                    val (removed, unknown) = gone.partition { MediaStore.getVolumeName(uris[it]) in PHONE_VOLUMES }
+                    forgetPending()
+                    drop(gone.mapTo(HashSet()) { ids[it] })
+                    val report =
+                        Report(
+                            kind = kind,
+                            removed = removed.size,
+                            notRemoved = here.size,
+                            unknown = unknown.size,
+                            alreadyGone = 0,
+                            bytes = removed.sumOf { bytes[it] },
+                            restorable = if (kind == RemovalKind.Trash) removed.map { uris[it] } else emptyList(),
+                        )
+                    update { it.copy(cells = cells(), report = report, gone = 0) }
+                }
+            }
+        }
+
+        /** Takes removed items off the screen and forgets their marks, so one restored later is not still marked. */
+        private suspend fun drop(goneIds: Set<Long>) {
+            listed = listed - goneIds
+            items = items.mapValues { (_, inAlbum) -> inAlbum.filterNot { it.id in goneIds } }
+            val changed = decisions.filterValues { marks -> marks.keys.any { it in goneIds } }.keys
+            decisions = decisions.mapValues { (_, marks) -> marks - goneIds }
+            // A failed save must not hide what was removed: at worst a restored photo is still marked.
+            changed.forEach { saveQuietly(it) }
         }
 
         /**
@@ -357,11 +386,7 @@ class ReviewViewModel
         ) {
             val gone = (outcome.removed + outcome.missing).toSet()
             val goneIds = chosen.filter { it.uri in gone }.mapTo(HashSet()) { it.id }
-            listed = listed - goneIds
-            items = items.mapValues { (_, inAlbum) -> inAlbum.filterNot { it.id in goneIds } }
-            // Forgotten, so a photo restored from the trash is not still marked.
-            val changed = decisions.filterValues { marks -> marks.keys.any { it in goneIds } }.keys
-            decisions = decisions.mapValues { (_, marks) -> marks - goneIds }
+            drop(goneIds)
             val report =
                 Report(
                     kind = outcome.kind,
@@ -372,8 +397,6 @@ class ReviewViewModel
                     bytes = outcome.removedBytes,
                     restorable = if (outcome.kind == RemovalKind.Trash) outcome.removed.toList() else emptyList(),
                 )
-            // A failed save must not hide what was removed: at worst a restored photo is still marked.
-            changed.forEach { saveQuietly(it) }
             update { it.copy(cells = cells(), report = report) }
         }
 
@@ -382,8 +405,13 @@ class ReviewViewModel
 
         /** [approved] is true only for RESULT_OK. */
         fun answered(approved: Boolean) {
-            answer?.complete(approved)
+            val asking = answer
             answer = null
+            if (asking != null) {
+                asking.complete(approved)
+            } else {
+                viewModelScope.launch { recover(approved) }
+            }
         }
 
         private fun update(change: (ReviewState.Open) -> ReviewState.Open) {
