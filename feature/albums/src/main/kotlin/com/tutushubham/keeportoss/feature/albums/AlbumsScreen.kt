@@ -43,7 +43,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -74,6 +76,7 @@ fun AlbumsScreen(
     val context = LocalContext.current
     val albums by viewModel.state.collectAsStateWithLifecycle()
     var access by remember { mutableStateOf(context.photoAccess()) }
+    val reset by viewModel.reset.collectAsStateWithLifecycle()
     val history = remember { AccessHistory(context) }
     val sortChoice = remember { SortChoice(context) }
     var sort by remember { mutableStateOf(sortChoice.sort) }
@@ -139,6 +142,8 @@ fun AlbumsScreen(
             sortChoice.sort = it
         },
         onReviewAll = onReviewAll,
+        reset = reset,
+        onDismissReset = viewModel::dismissReset,
     )
 }
 
@@ -156,6 +161,8 @@ internal fun AlbumsContent(
     sort: AlbumSort = AlbumSort.Newest,
     onSort: (AlbumSort) -> Unit = {},
     onReviewAll: () -> Unit = {},
+    reset: Boolean = false,
+    onDismissReset: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.widthIn(max = 1040.dp).fillMaxSize()) {
@@ -173,6 +180,7 @@ internal fun AlbumsContent(
                     Text(stringResource(R.string.albums_settings))
                 }
             }
+            if (reset) ResetNotice(onDismissReset)
             val banner: (@Composable () -> Unit)? =
                 if (access == PhotoAccess.Limited) ({ LimitedBanner(onChangeSelection) }) else null
             when {
@@ -249,6 +257,18 @@ private fun ReviewAll(
 @Composable
 private fun Scrolling(content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), content = content)
+}
+
+@Composable
+private fun ResetNotice(onDismiss: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Text(
+            stringResource(R.string.albums_reset),
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        TextButton(onClick = onDismiss) { Text(stringResource(R.string.albums_reset_ok)) }
+    }
 }
 
 @Composable

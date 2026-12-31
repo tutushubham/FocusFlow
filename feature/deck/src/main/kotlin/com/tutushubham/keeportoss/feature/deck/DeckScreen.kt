@@ -1,6 +1,7 @@
 package com.tutushubham.keeportoss.feature.deck
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -9,7 +10,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -24,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -44,6 +50,7 @@ import io.github.tutushubham.designsystem.EmptyState
 import io.github.tutushubham.haptics.HapticEvent
 import io.github.tutushubham.haptics.Haptics
 import kotlinx.coroutines.delay
+import com.tutushubham.keeportoss.core.ui.R as UiR
 
 @Composable
 fun DeckScreen(
@@ -55,9 +62,24 @@ fun DeckScreen(
     val view = LocalView.current
     val haptics = remember(view) { Haptics(view) { viewModel.settings.value } }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    var startingOver by rememberSaveable { mutableStateOf(false) }
+    if (startingOver) {
+        StartOverSheet(
+            onConfirm = {
+                startingOver = false
+                viewModel.startOver()
+            },
+            onDismiss = { startingOver = false },
+        )
+    }
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.safeDrawingPadding().fillMaxSize()) {
-            BackBar(viewModel.title, onBack, Modifier.padding(end = 16.dp)) { Counter(state) }
+            BackBar(viewModel.title, onBack, Modifier.padding(end = 16.dp)) {
+                Counter(state)
+                // At the end of an album the summary has its own button.
+                val deck = (state as? DeckState.Open)?.deck
+                if (deck != null && deck.reviewed > 0 && deck.current != null) More { startingOver = true }
+            }
             when (val shown = state) {
                 DeckState.Loading -> {
                     Loading(stringResource(R.string.deck_loading))
@@ -73,6 +95,38 @@ fun DeckScreen(
             }
         }
     }
+}
+
+@Composable
+private fun More(onStartOver: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(painterResource(UiR.drawable.ic_more), contentDescription = stringResource(R.string.deck_more))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.deck_start_over)) },
+                onClick = {
+                    open = false
+                    onStartOver()
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun StartOverSheet(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ConfirmSheet(
+        verb = stringResource(R.string.deck_start_over),
+        summary = listOf(stringResource(R.string.deck_start_over_summary)),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+    )
 }
 
 /** "42 of 1,204" */
@@ -205,9 +259,7 @@ private fun Summary(
         modifier = Modifier.verticalScroll(rememberScrollState()),
     )
     if (confirming) {
-        ConfirmSheet(
-            verb = stringResource(R.string.deck_start_over),
-            summary = listOf(stringResource(R.string.deck_start_over_summary)),
+        StartOverSheet(
             onConfirm = {
                 confirming = false
                 onStartOver()

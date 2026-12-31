@@ -11,6 +11,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.tutushubham.keeportoss.feature.albums.AlbumsScreen
 import com.tutushubham.keeportoss.feature.deck.DeckScreen
+import com.tutushubham.keeportoss.feature.deck.VideoPreview
 import com.tutushubham.keeportoss.feature.onboarding.OnboardingRoute
 import com.tutushubham.keeportoss.feature.review.ReviewScreen
 import com.tutushubham.keeportoss.feature.settings.AboutRoute
@@ -70,10 +71,16 @@ fun RootNavHost(onboardingDone: Boolean) {
             )
         }
         composable(Routes.REVIEW, arguments = listOf(navArgument("albumId") { defaultValue = "" })) {
-            ReviewScreen(onBack = dropUnlessResumed { navController.popBackStack() })
+            ReviewScreen(
+                onBack = dropUnlessResumed { navController.popBackStack() },
+                video = { VideoPreview(it) },
+            )
         }
         composable(Routes.REVIEW_ALL) {
-            ReviewScreen(onBack = dropUnlessResumed { navController.popBackStack() })
+            ReviewScreen(
+                onBack = dropUnlessResumed { navController.popBackStack() },
+                video = { VideoPreview(it) },
+            )
         }
         composable(Routes.SETTINGS) {
             SettingsRoute(

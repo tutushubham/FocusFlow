@@ -38,4 +38,6 @@
         <item quantity="one">Review %1$,d marked · %2$s</item>
         <item quantity="other">Review %1$,d marked · %2$s</item>
     </plurals>
+    <string name="albums_reset">Android rebuilt its photo library, so your earlier keep and toss choices were reset. No photo or video was removed.</string>
+    <string name="albums_reset_ok">OK</string>
 </resources>

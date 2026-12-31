@@ -483,4 +483,31 @@ class ReviewScreenTest {
         assertEquals(RemovalKind.Delete, open().report!!.kind)
         assertEquals(3, open().report!!.removed)
     }
+
+    @Test
+    fun aRemovalAnsweredAfterTheAppWasClosedIsStillReported() {
+        // Item 1 went while no process was left to hear the answer; item 2 did not.
+        media.library.value = mapOf("Camera" to items.drop(1))
+        val saved =
+            SavedStateHandle(
+                mapOf(
+                    "albumId" to "Camera",
+                    "pendingIds" to longArrayOf(1L, 2L),
+                    "pendingUris" to arrayOf(items[0].uri.toString(), items[1].uri.toString()),
+                    "pendingBytes" to longArrayOf(items[0].bytes, items[1].bytes),
+                    "pendingKind" to RemovalKind.Trash.name,
+                ),
+            )
+        val restarted = ReviewViewModel(saved, media, progress, safety, remover)
+
+        await { (restarted.state.value as? ReviewState.Open)?.report != null }
+
+        val report = (restarted.state.value as ReviewState.Open).report!!
+        assertEquals(1 to 1, report.removed to report.notRemoved)
+        assertEquals(items[0].bytes, report.bytes)
+        assertEquals(listOf(items[0].uri), report.restorable)
+        restarted.restored(1)
+        val after = (restarted.state.value as ReviewState.Open).report!!
+        assertEquals(1 to emptyList<Any>(), after.restored to after.restorable)
+    }
 }

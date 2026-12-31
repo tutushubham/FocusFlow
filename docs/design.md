@@ -46,6 +46,7 @@ Back: Deck, Review and Settings go back one step; Albums exits. A deck left mid-
 **Layout:** top bar "Albums" with a settings action. A "Sort" button under the title offers Newest (default), Total size, Item count and Average item size, the largest first; the choice is kept. Compact: one column; medium and expanded: grid of 2 to 4 columns by width. Each `AlbumCard`: cover, name, "1,204 items · 3.4 GB", progress bar with "312 of 1,204 reviewed" ("Not started" at zero). A finished album shows "All reviewed"; tapping it opens the deck's summary, which offers "Start over". An album with marks shows "7 marked to toss", and sorted by average item size each card also shows "2.8 MB each on average". While anything is marked, a full-width button under the list reads "Review 38 marked · 412 MB" and opens Review for every album.
 **States:**
 - Loading: a spinner; TalkBack "Loading albums".
+- Choices reset (Android rebuilt its media database): a notice with "OK" says so and that nothing was removed.
 - Empty: `EmptyState` "No photos found. Photos you take will show up here."
 - Denied: `EmptyState` "Keep or Toss needs photo access to show your albums." with "Allow access" or "Open settings".
 - Limited: banner "Showing only the photos you selected. Allow all photos to see every album." with "Change". Counts reflect the selection.
@@ -61,6 +62,8 @@ Back: Deck, Review and Settings go back one step; Albums exits. A deck left mid-
 **Gesture:** swipe left toss, right keep; a tinted edge plus the word "Toss" or "Keep" appears while dragging; release past 30 percent of the width commits, as does a flick in that direction; otherwise, or flicked back, it springs back. The card leaves in under 0.2 seconds while the one beneath grows into place. Buttons do the same with the same animation, so swipe is never the only way. Vertical drags do nothing. A committed card is felt once, unless haptics are off in Settings.
 **Wording:** counter "42 of 1,204"; the last decision shows as "Tossed. 41 left"; nothing here says "deleted".
 **States:**
+- Zoom: tapping a photo opens it over the whole screen; pinch or double-tap to look closer.
+- Start over: also in the top bar's menu once something has been decided.
 - Details: a line on the card with the date, size and, for a video, the length.
 - Swipes that start near the screen edge decide the card instead of going back (Android limits how much of the edge an app may claim).
 - Video that cannot play: "Can't play this video" over the poster.
@@ -77,7 +80,7 @@ Back: Deck, Review and Settings go back one step; Albums exits. A deck left mid-
 
 ## Screen: Review (G5)
 **Purpose:** the last look before anything leaves the phone. From a deck it covers that album; from Albums, every album with marks, each under a header "Camera · 7 to toss", and "Back to deck" reads "Back to albums".
-**Layout:** top bar "Review", subtitle "38 items to toss · 412 MB". Grid (3 columns compact, up to 6 expanded), every cell with a check badge; tap puts it back to keep; long-press previews full size. Bottom bar: "Move 38 to trash" (primary); "Delete permanently" only in the overflow menu.
+**Layout:** top bar "Review", subtitle "38 items to toss · 412 MB". Grid (3 columns compact, up to 6 expanded), every cell with a check badge; tap puts it back to keep; long-press previews full size (a photo can be zoomed, a video plays). After a move to the trash the report offers "Restore from trash". Bottom bar: "Move 38 to trash" (primary); "Delete permanently" only in the overflow menu.
 **Wording:** under the header "Trashed items stay on your phone for about 30 days before they free space." (hidden once the report of a move to the trash says it). Permanent delete uses `ConfirmSheet`: "Delete 38 items permanently? This frees about 412 MB and can't be undone." with "Delete permanently" and "Cancel".
 **States:**
 - All put back: primary reads "Nothing selected", disabled; "Back to deck".

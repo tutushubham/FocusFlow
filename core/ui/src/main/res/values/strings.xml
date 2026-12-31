@@ -3,4 +3,6 @@
     <string name="ui_retry">Retry</string>
     <string name="ui_error_title">Something went wrong</string>
     <string name="ui_error_reason">Your photos or your progress couldn\'t be read or saved.</string>
+    <string name="viewer_close">Close preview</string>
+    <string name="viewer_unreadable">Can\'t open this item</string>
 </resources>

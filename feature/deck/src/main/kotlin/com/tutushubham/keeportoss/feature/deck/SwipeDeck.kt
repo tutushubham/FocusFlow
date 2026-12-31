@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,6 +74,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.tutushubham.keeportoss.core.decisions.Decision
 import com.tutushubham.keeportoss.core.ui.ActionHeight
+import com.tutushubham.keeportoss.core.ui.MediaViewer
 import com.tutushubham.keeportoss.core.ui.Thumbnail
 import com.tutushubham.keeportoss.core.ui.rememberThumbnail
 import io.github.tutushubham.designsystem.DsTokens
@@ -171,6 +173,8 @@ internal fun SwipeDeck(
         }
     }
     val density = LocalDensity.current.density
+    var zoomed by remember(current.id) { mutableStateOf<MediaItem?>(null) }
+    zoomed?.let { MediaViewer(it.uri, onClose = { zoomed = null }) }
     val card: @Composable (Modifier) -> Unit = { cardModifier ->
         val tossAction = stringResource(R.string.deck_toss)
         val keepAction = stringResource(R.string.deck_keep)
@@ -256,7 +260,7 @@ internal fun SwipeDeck(
                             },
                     ) {
                         Box(Modifier.fillMaxSize()) {
-                            Picture(item, top, sound) { sound = it }
+                            Picture(item, top, sound, onZoom = { zoomed = item }) { sound = it }
                             if (top) Details(item, Modifier.align(Alignment.TopCenter))
                             if (hint != null) {
                                 Tag(
@@ -372,6 +376,7 @@ private fun Picture(
     item: MediaItem,
     top: Boolean,
     sound: Boolean,
+    onZoom: () -> Unit,
     onSoundChange: (Boolean) -> Unit,
 ) {
     val video = item.type == MediaType.Video
@@ -391,7 +396,20 @@ private fun Picture(
                 Image(
                     thumbnail.bitmap.asImageBitmap(),
                     contentDescription = description,
-                    modifier = Modifier.fillMaxSize(),
+                    // A video takes taps for its sound.
+                    modifier =
+                        Modifier.fillMaxSize().then(
+                            if (video || !top) {
+                                Modifier
+                            } else {
+                                Modifier.clickable(
+                                    interactionSource = null,
+                                    indication = null,
+                                    onClickLabel = stringResource(R.string.deck_zoom),
+                                    onClick = onZoom,
+                                )
+                            },
+                        ),
                     contentScale = ContentScale.Fit,
                 )
             }
